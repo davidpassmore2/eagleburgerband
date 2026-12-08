@@ -3,7 +3,12 @@
 import React, { useState, useEffect } from "react";
 import { doc, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
-import { ContentPage, ContentPageSchema, DEFAULT_SYSTEM_PAGES } from "@/lib/schema/page";
+import {
+  ContentPage,
+  ContentPageSchema,
+  DEFAULT_SYSTEM_PAGES,
+  hydrateContactPathCtas,
+} from "@/lib/schema/page";
 import PublicPageHeader, { usePageBanner } from "@/components/public/PublicPageHeader";
 import PublicSectionRenderer from "@/components/cms/PublicSectionRenderer";
 import { Mail } from "lucide-react";
@@ -32,10 +37,11 @@ export default function ContactPage() {
   const seoTitle = seo?.metaTitle?.trim() || `${pageData?.title || "Contact Us"} | Eagleburger Band`;
   const seoDesc = seo?.metaDescription?.trim() || pageData?.description || "Contact the Eagleburger Band management for appearances, press, questions, or bookings.";
 
-  const sectionsToRender =
+  const sectionsToRender = hydrateContactPathCtas(
     pageData?.sections && pageData.sections.length > 0
       ? [...pageData.sections].sort((a, b) => a.order - b.order)
-      : DEFAULT_SYSTEM_PAGES.contact.sections;
+      : DEFAULT_SYSTEM_PAGES.contact.sections
+  );
 
   return (
     <div className="pb-16" suppressHydrationWarning>

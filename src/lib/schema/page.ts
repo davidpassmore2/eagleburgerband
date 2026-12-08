@@ -30,6 +30,8 @@ export const FeatureItemSchema = z.object({
   icon: z.string().default("Music"),
   title: z.string().default(""),
   description: z.string().default(""),
+  ctaText: z.string().default(""),
+  ctaHref: z.string().default(""),
 });
 
 export const FeaturesSectionSchema = z.object({
@@ -40,16 +42,22 @@ export const FeaturesSectionSchema = z.object({
       icon: "Zap",
       title: "100% Mobile & Acoustic",
       description: "No stage, cables, or outlets required. We march, dance, and blow the roof off anywhere.",
+      ctaText: "",
+      ctaHref: "",
     },
     {
       icon: "Drum",
       title: "Full Brass & Drumline Battery",
       description: "Sousaphones, trombones, trumpets, saxes, and pounding drums that move the crowd.",
+      ctaText: "",
+      ctaHref: "",
     },
     {
       icon: "Users",
       title: "Community & Event Focused",
       description: "Parades, street fairs, block parties, weddings, and corporate celebrations.",
+      ctaText: "",
+      ctaHref: "",
     },
   ]),
 });
@@ -804,17 +812,23 @@ export const DEFAULT_SYSTEM_PAGES: Record<SystemPageId, ContentPage> = {
             {
               icon: "Calendar",
               title: "Book the Band",
-              description: "Planning a parade, street festival, wedding, or block party? Request booking dates and pricing directly at /book.",
+              description: "Planning a parade, street festival, wedding, or block party? Request booking dates and pricing directly.",
+              ctaText: "Book the Band",
+              ctaHref: "/book",
             },
             {
               icon: "Music",
               title: "Musician Auditions",
-              description: "Brass musician or percussionist looking to play with us? Check our audition process and submit an application at /join.",
+              description: "Brass musician or percussionist looking to play with us? Check our audition process and submit an application.",
+              ctaText: "Apply to Audition",
+              ctaHref: "/join",
             },
             {
               icon: "Sparkles",
               title: "Client & Fan Reviews",
-              description: "Share feedback from a recent show or read testimonials from parade and festival organizers at /testimonials.",
+              description: "Share feedback from a recent show or read testimonials from parade and festival organizers.",
+              ctaText: "Read & Share Reviews",
+              ctaHref: "/testimonials",
             },
           ],
         },
@@ -838,4 +852,91 @@ export const DEFAULT_SYSTEM_PAGES: Record<SystemPageId, ContentPage> = {
 };
 
 export const DEFAULT_SYSTEM_PAGES_LIST: ContentPage[] = Object.values(DEFAULT_SYSTEM_PAGES);
+
+const LEGACY_CONTACT_PATH_CTAS: Record<
+  string,
+  { ctaText: string; ctaHref: string; legacyDescription: string; cleanDescription: string }
+> = {
+  "/book": {
+    ctaText: "Book the Band",
+    ctaHref: "/book",
+    legacyDescription:
+      "Planning a parade, street festival, wedding, or block party? Request booking dates and pricing directly at /book.",
+    cleanDescription:
+      "Planning a parade, street festival, wedding, or block party? Request booking dates and pricing directly.",
+  },
+  "/join": {
+    ctaText: "Apply to Audition",
+    ctaHref: "/join",
+    legacyDescription:
+      "Brass musician or percussionist looking to play with us? Check our audition process and submit an application at /join.",
+    cleanDescription:
+      "Brass musician or percussionist looking to play with us? Check our audition process and submit an application.",
+  },
+  "/testimonials": {
+    ctaText: "Read & Share Reviews",
+    ctaHref: "/testimonials",
+    legacyDescription:
+      "Share feedback from a recent show or read testimonials from parade and festival organizers at /testimonials.",
+    cleanDescription:
+      "Share feedback from a recent show or read testimonials from parade and festival organizers.",
+  },
+};
+
+/**
+ * Ensures pre-existing Firestore `content_pages/contact` documents that saved
+ * `sec_contact_paths` before feature item CTA fields existed receive their
+ * respective `/book`, `/join`, and `/testimonials` CTA buttons automatically.
+ */
+export function hydrateContactPathCtas(sections: ContentSection[]): ContentSection[] {
+  let anyChanged = false;
+  const nextSections = sections.map((section) => {
+    if (section.id !== "sec_contact_paths" || section.type !== "features" || !section.features?.items) {
+      return section;
+    }
+
+    let changed = false;
+    const updatedItems = section.features.items.map((item) => {
+      if (item.ctaHref?.trim()) return item;
+
+      const titleLower = (item.title || "").toLowerCase();
+      const descLower = (item.description || "").toLowerCase();
+
+      let matchedKey: "/book" | "/join" | "/testimonials" | null = null;
+      if (descLower.includes("/book") || titleLower.includes("book")) {
+        matchedKey = "/book";
+      } else if (descLower.includes("/join") || titleLower.includes("audition") || titleLower.includes("join")) {
+        matchedKey = "/join";
+      } else if (descLower.includes("/testimonials") || titleLower.includes("review") || titleLower.includes("testimonial")) {
+        matchedKey = "/testimonials";
+      }
+
+      if (!matchedKey) return item;
+
+      const preset = LEGACY_CONTACT_PATH_CTAS[matchedKey];
+      changed = true;
+      return {
+        ...item,
+        description:
+          item.description?.trim() === preset.legacyDescription
+            ? preset.cleanDescription
+            : item.description,
+        ctaText: item.ctaText?.trim() || preset.ctaText,
+        ctaHref: preset.ctaHref,
+      };
+    });
+
+    if (!changed) return section;
+    anyChanged = true;
+    return {
+      ...section,
+      features: {
+        ...section.features,
+        items: updatedItems,
+      },
+    };
+  });
+
+  return anyChanged ? nextSections : sections;
+}
 

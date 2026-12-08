@@ -59,6 +59,21 @@ interface PublicGigSummary {
   admission: string;
 }
 
+function getSafeHref(href?: string): string | null {
+  const trimmed = href?.trim();
+  if (!trimmed) return null;
+  if (
+    trimmed.startsWith("/") ||
+    trimmed.startsWith("#") ||
+    trimmed.startsWith("https://") ||
+    trimmed.startsWith("http://") ||
+    trimmed.startsWith("mailto:")
+  ) {
+    return trimmed;
+  }
+  return null;
+}
+
 function getEmbedUrl(url: string) {
   if (url.includes("watch?v=")) {
     const id = url.split("watch?v=")[1]?.split("&")[0];
@@ -243,22 +258,57 @@ export default function PublicSectionRenderer({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {section.features.items.map((item, idx) => (
-              <div
-                key={idx}
-                className="bg-slate-900/60 border border-slate-800 rounded-3xl p-6 sm:p-8 space-y-4 hover:border-yellow-400/40 transition-colors shadow-lg group"
-              >
-                <div className="w-12 h-12 rounded-2xl bg-yellow-400/10 border border-yellow-400/30 flex items-center justify-center text-yellow-400 group-hover:scale-110 transition-transform">
-                  {ICON_MAP[item.icon] || <Zap className="w-6 h-6 text-yellow-400" />}
+            {section.features.items.map((item, idx) => {
+              const safeHref = getSafeHref(item.ctaHref);
+              const isExternal = Boolean(
+                safeHref && (safeHref.startsWith("http://") || safeHref.startsWith("https://"))
+              );
+              const ctaLabel = item.ctaText?.trim() || "Learn More";
+
+              return (
+                <div
+                  key={idx}
+                  className="bg-slate-900/60 border border-slate-800 rounded-3xl p-6 sm:p-8 flex flex-col justify-between gap-6 hover:border-yellow-400/40 transition-colors shadow-lg group"
+                >
+                  <div className="space-y-4">
+                    <div className="w-12 h-12 rounded-2xl bg-yellow-400/10 border border-yellow-400/30 flex items-center justify-center text-yellow-400 group-hover:scale-110 transition-transform">
+                      {ICON_MAP[item.icon] || <Zap className="w-6 h-6 text-yellow-400" />}
+                    </div>
+                    <h3 className="text-lg font-arvo font-bold text-white uppercase tracking-wide">
+                      {item.title}
+                    </h3>
+                    <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
+                      {item.description}
+                    </p>
+                  </div>
+
+                  {safeHref && (
+                    <div className="pt-2">
+                      {isExternal ? (
+                        <a
+                          href={safeHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="w-full py-3 px-5 rounded-xl font-arvo font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all bg-yellow-400 hover:bg-yellow-300 text-slate-950 shadow-md shadow-yellow-400/15 hover:scale-[1.01] active:scale-[0.99] btn-cta"
+                        >
+                          <span>{ctaLabel}</span>
+                          <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                        </a>
+                      ) : (
+                        <Link
+                          href={safeHref}
+                          suppressHydrationWarning
+                          className="w-full py-3 px-5 rounded-xl font-arvo font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all bg-yellow-400 hover:bg-yellow-300 text-slate-950 shadow-md shadow-yellow-400/15 hover:scale-[1.01] active:scale-[0.99] btn-cta"
+                        >
+                          <span>{ctaLabel}</span>
+                          <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform shrink-0" />
+                        </Link>
+                      )}
+                    </div>
+                  )}
                 </div>
-                <h3 className="text-lg font-arvo font-bold text-white uppercase tracking-wide">
-                  {item.title}
-                </h3>
-                <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
-                  {item.description}
-                </p>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

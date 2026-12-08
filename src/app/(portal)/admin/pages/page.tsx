@@ -25,6 +25,7 @@ import {
   DEFAULT_SYSTEM_PAGES,
   DEFAULT_SYSTEM_PAGES_LIST,
   SYSTEM_PAGE_IDS,
+  hydrateContactPathCtas,
 } from "@/lib/schema/page";
 import {
   SiteNavigation,
@@ -192,6 +193,11 @@ export default function CMSPagesStudio() {
               if (updated) {
                 pageMap.set("home", { ...page, sections: newSections });
               }
+            } else if (pageId === "contact") {
+              const hydratedSections = hydrateContactPathCtas(page.sections);
+              if (hydratedSections !== page.sections) {
+                pageMap.set("contact", { ...page, sections: hydratedSections });
+              }
             }
           }
         });
@@ -331,8 +337,8 @@ export default function CMSPagesStudio() {
           title: "Performance Highlights",
           subtitle: "What makes our performances legendary.",
           items: [
-            { icon: "Zap", title: "Pure Acoustic Power", description: "No cables or soundboards needed." },
-            { icon: "Users", title: "Crowd Immersion", description: "We march and perform directly alongside fans." },
+            { icon: "Zap", title: "Pure Acoustic Power", description: "No cables or soundboards needed.", ctaText: "", ctaHref: "" },
+            { icon: "Users", title: "Crowd Immersion", description: "We march and perform directly alongside fans.", ctaText: "", ctaHref: "" },
           ],
         },
       };
@@ -2020,7 +2026,7 @@ export default function CMSPagesStudio() {
                             onClick={() => {
                               const items = [
                                 ...(section.features?.items || []),
-                                { icon: "Zap", title: "New Feature", description: "Highlight details..." },
+                                { icon: "Zap", title: "New Feature", description: "Highlight details...", ctaText: "", ctaHref: "" },
                               ];
                               handleUpdateSection(section.id, {
                                 features: { ...section.features!, items },
@@ -2076,6 +2082,35 @@ export default function CMSPagesStudio() {
                                 }}
                                 className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-[11px] text-slate-300 focus:outline-none"
                               />
+
+                              <div className="grid grid-cols-1 gap-1.5 pt-1 border-t border-slate-800/80">
+                                <input
+                                  type="text"
+                                  value={item.ctaText || ""}
+                                  placeholder="CTA Button Text (optional)"
+                                  onChange={(e) => {
+                                    const updated = [...section.features!.items];
+                                    updated[itemIdx] = { ...updated[itemIdx], ctaText: e.target.value };
+                                    handleUpdateSection(section.id, {
+                                      features: { ...section.features!, items: updated },
+                                    });
+                                  }}
+                                  className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2 py-1.5 text-[11px] text-white placeholder:text-slate-500 focus:outline-none focus:border-yellow-400"
+                                />
+                                <input
+                                  type="text"
+                                  value={item.ctaHref || ""}
+                                  placeholder="CTA Link URL (e.g. /book)"
+                                  onChange={(e) => {
+                                    const updated = [...section.features!.items];
+                                    updated[itemIdx] = { ...updated[itemIdx], ctaHref: e.target.value };
+                                    handleUpdateSection(section.id, {
+                                      features: { ...section.features!, items: updated },
+                                    });
+                                  }}
+                                  className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2 py-1.5 text-[11px] font-mono text-yellow-300 placeholder:text-slate-500 focus:outline-none focus:border-yellow-400"
+                                />
+                              </div>
                             </div>
                           ))}
                         </div>
