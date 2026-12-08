@@ -49,6 +49,7 @@ import {
   MailCheck,
   Palmtree,
   Sparkles,
+  Star,
   ArrowRight,
   Check,
   Lightbulb,
@@ -92,6 +93,8 @@ export default function MemberNotificationsPage() {
         return <Lightbulb className="w-4 h-4 text-yellow-400" />;
       case "contacts":
         return <Mail className="w-4 h-4 text-sky-400" />;
+      case "testimonials":
+        return <Star className="w-4 h-4 text-yellow-400" />;
       case "reimbursements":
         return <Receipt className="w-4 h-4 text-emerald-400" />;
       case "auditions":
@@ -666,6 +669,11 @@ export default function MemberNotificationsPage() {
                           <p className="text-xs text-slate-300 leading-relaxed">
                             {task.description}
                           </p>
+                          {task.latestSummary && (
+                            <p className="text-[11px] text-yellow-400/90 font-medium truncate">
+                              {task.latestSummary}
+                            </p>
+                          )}
                         </div>
 
                         <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-800/80">

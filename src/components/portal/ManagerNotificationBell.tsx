@@ -16,6 +16,7 @@ import {
   ArrowRight,
   ExternalLink,
   Sparkles,
+  Star,
   Check,
   Inbox,
   X,
@@ -128,6 +129,8 @@ export default function ManagerNotificationBell({
         return <Lightbulb className="w-4 h-4 text-yellow-400" />;
       case "contacts":
         return <Mail className="w-4 h-4 text-sky-400" />;
+      case "testimonials":
+        return <Star className="w-4 h-4 text-yellow-400" />;
       case "reimbursements":
         return <Receipt className="w-4 h-4 text-emerald-400" />;
       case "auditions":
@@ -354,6 +357,14 @@ export default function ManagerNotificationBell({
                             >
                               {task.description}
                             </p>
+                            {task.latestSummary && (
+                              <p
+                                style={{ color: "var(--ebb-primary)" }}
+                                className="text-[10px] font-medium line-clamp-1 mt-0.5 opacity-90"
+                              >
+                                {task.latestSummary}
+                              </p>
+                            )}
                           </div>
                         </Link>
 
