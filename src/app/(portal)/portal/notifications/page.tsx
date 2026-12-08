@@ -57,6 +57,9 @@ import {
   Mail,
   Receipt,
   UserCheck,
+  ArrowUp,
+  ArrowDown,
+  Search,
 } from "lucide-react";
 import { useManagerTaskQueue, ManagerTaskItem } from "@/lib/portal/useManagerTaskQueue";
 
@@ -71,6 +74,9 @@ export default function MemberNotificationsPage() {
   const [loading, setLoading] = useState(true);
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [onlyUnread, setOnlyUnread] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sortField, setSortField] = useState<"date" | "priority" | "title">("date");
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
 
   const {
     tasks: activeManagerTasks,
@@ -195,9 +201,10 @@ export default function MemberNotificationsPage() {
     return () => unsub();
   }, [authLoading, currentUserId, userProfile]);
 
-  // Filtered notifications
+  // Filtered & sorted notifications
   const filteredNotifications = useMemo(() => {
-    return notifications.filter((n) => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = notifications.filter((n) => {
       const isRead = (n.readUids || []).includes(currentUserId);
       if (onlyUnread && isRead) return false;
 
@@ -205,20 +212,81 @@ export default function MemberNotificationsPage() {
         return false;
       }
       if (categoryFilter === "gigs_logistics") {
-        return n.category === "gig_alert" || n.category === "logistics_change";
-      }
-      if (categoryFilter === "rehearsals") {
-        return n.category === "rehearsal_notice";
-      }
-      if (categoryFilter === "announcements") {
-        return n.category === "broadcast" || n.category === "suggestion_activity" || n.category === "system";
-      }
-      if (categoryFilter !== "all" && n.category !== categoryFilter) {
+        if (n.category !== "gig_alert" && n.category !== "logistics_change") return false;
+      } else if (categoryFilter === "rehearsals") {
+        if (n.category !== "rehearsal_notice") return false;
+      } else if (categoryFilter === "announcements") {
+        if (n.category !== "broadcast" && n.category !== "suggestion_activity" && n.category !== "system") return false;
+      } else if (categoryFilter !== "all" && n.category !== categoryFilter) {
         return false;
+      }
+
+      if (q) {
+        const hay = `${n.title || ""} ${n.message || ""} ${n.createdByName || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [notifications, onlyUnread, categoryFilter, currentUserId]);
+
+    const priorityRank: Record<string, number> = { urgent: 3, high: 2, normal: 1, low: 0 };
+    const sorted = [...list].sort((a, b) => {
+      let cmp = 0;
+      if (sortField === "title") {
+        cmp = (a.title || "").localeCompare(b.title || "");
+      } else if (sortField === "priority") {
+        const pDiff = (priorityRank[a.priority] ?? 1) - (priorityRank[b.priority] ?? 1);
+        if (pDiff !== 0) {
+          cmp = pDiff;
+        } else {
+          const unreadDiff =
+            ((a.readUids || []).includes(currentUserId) ? 0 : 1) -
+            ((b.readUids || []).includes(currentUserId) ? 0 : 1);
+          cmp = unreadDiff !== 0
+            ? unreadDiff
+            : new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime();
+        }
+      } else {
+        cmp = new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime();
+      }
+      return sortDirection === "asc" ? cmp : -cmp;
+    });
+
+    return sorted;
+  }, [notifications, onlyUnread, categoryFilter, currentUserId, searchQuery, sortField, sortDirection]);
+
+  // Filtered & sorted manager tasks
+  const filteredManagerTasks = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = allManagerTasks.filter((task) => {
+      if (onlyUnread && isTaskDismissed(task.id)) return false;
+      if (q) {
+        const hay = `${task.title} ${task.description} ${task.latestSummary || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const priorityRank: Record<string, number> = { urgent: 3, normal: 2, low: 1 };
+    return [...list].sort((a, b) => {
+      let cmp = 0;
+      if (sortField === "title") {
+        cmp = a.title.localeCompare(b.title);
+      } else if (sortField === "priority") {
+        const activeDiff = (isTaskDismissed(a.id) ? 0 : 1) - (isTaskDismissed(b.id) ? 0 : 1);
+        if (activeDiff !== 0) {
+          cmp = activeDiff;
+        } else {
+          const pDiff = (priorityRank[a.priority] ?? 1) - (priorityRank[b.priority] ?? 1);
+          cmp = pDiff !== 0 ? pDiff : a.count - b.count;
+        }
+      } else {
+        const msA = a.latestActivityAt ? new Date(a.latestActivityAt).getTime() : 0;
+        const msB = b.latestActivityAt ? new Date(b.latestActivityAt).getTime() : 0;
+        cmp = msA !== msB ? msA - msB : a.title.localeCompare(b.title);
+      }
+      return sortDirection === "asc" ? cmp : -cmp;
+    });
+  }, [allManagerTasks, onlyUnread, isTaskDismissed, searchQuery, sortField, sortDirection]);
 
   const unreadCount = useMemo(() => {
     return notifications.filter((n) => !(n.readUids || []).includes(currentUserId)).length;
@@ -420,7 +488,7 @@ export default function MemberNotificationsPage() {
   }
 
   return (
-    <div className="p-4 sm:p-6 max-w-5xl mx-auto space-y-6 pb-20">
+    <div className="p-4 sm:p-6 max-w-6xl mx-auto space-y-6 pb-20">
       {/* Header Banner */}
       <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shadow-xl">
         <div className="space-y-1">
@@ -507,96 +575,141 @@ export default function MemberNotificationsPage() {
       {/* Main Inbox View */}
       {activeTab === "inbox" && (
         <div className="space-y-4">
-          {/* Filter Bar */}
-          <div className="bg-slate-950/60 border border-slate-800/80 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setCategoryFilter("all")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition border ${
-                  categoryFilter === "all"
-                    ? "bg-yellow-400 text-slate-950 border-yellow-400 font-extrabold"
-                    : "bg-slate-900 text-slate-400 border-slate-800 hover:text-white"
-                }`}
-              >
-                All ({notifications.length + (allManagerTasks.length > 0 ? activeManagerTasks.length : 0)})
-              </button>
+          {/* Filter & Sort Toolbar (Aligned with Portal Lists) */}
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 shadow-sm">
+            {/* Search & Category Tabs */}
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1 min-w-0">
+              <div className="relative sm:w-56 shrink-0">
+                <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search inbox & tasks..."
+                  className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-yellow-400"
+                />
+              </div>
 
-              {allManagerTasks.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => setCategoryFilter("tasks")}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition border flex items-center gap-1.5 ${
-                    categoryFilter === "tasks"
-                      ? "bg-amber-400 text-slate-950 border-amber-400 font-extrabold"
-                      : "bg-slate-900 text-amber-400 border-slate-800 hover:text-white"
+                  onClick={() => setCategoryFilter("all")}
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition border cursor-pointer ${
+                    categoryFilter === "all"
+                      ? "bg-yellow-400 text-slate-950 border-yellow-400 font-extrabold shadow-sm"
+                      : "bg-slate-950/70 text-slate-400 border-slate-800 hover:text-white"
                   }`}
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>Manager Tasks</span>
-                  {managerTaskCount > 0 && (
-                    <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold ${
-                      categoryFilter === "tasks"
-                        ? "bg-black/20 text-slate-950"
-                        : "bg-amber-400/20 text-amber-300 border border-amber-400/30"
-                    }`}>
-                      {managerTaskCount}
-                    </span>
-                  )}
+                  All ({notifications.length + allManagerTasks.length})
                 </button>
-              )}
 
-              <button
-                type="button"
-                onClick={() => setCategoryFilter("gigs_logistics")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition border ${
-                  categoryFilter === "gigs_logistics"
-                    ? "bg-emerald-500 text-slate-950 border-emerald-400 font-black"
-                    : "bg-slate-900 text-emerald-400 border-slate-800 hover:text-white"
-                }`}
-              >
-                Gigs & Logistics
-              </button>
-              <button
-                type="button"
-                onClick={() => setCategoryFilter("rehearsals")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition border ${
-                  categoryFilter === "rehearsals"
-                    ? "bg-sky-400 text-slate-950 border-sky-300 font-black"
-                    : "bg-slate-900 text-sky-400 border-slate-800 hover:text-white"
-                }`}
-              >
-                Rehearsals
-              </button>
-              <button
-                type="button"
-                onClick={() => setCategoryFilter("announcements")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition border ${
-                  categoryFilter === "announcements"
-                    ? "bg-purple-500 text-white border-purple-400 font-black"
-                    : "bg-slate-900 text-purple-400 border-slate-800 hover:text-white"
-                }`}
-              >
-                Announcements
-              </button>
+                {allManagerTasks.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setCategoryFilter("tasks")}
+                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition border flex items-center gap-1.5 cursor-pointer ${
+                      categoryFilter === "tasks"
+                        ? "bg-amber-400 text-slate-950 border-amber-400 font-extrabold shadow-sm"
+                        : "bg-slate-950/70 text-amber-400 border-slate-800 hover:text-white"
+                    }`}
+                  >
+                    <Sparkles className="w-3 h-3" />
+                    <span>Manager Tasks</span>
+                    {managerTaskCount > 0 && (
+                      <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold ${
+                        categoryFilter === "tasks"
+                          ? "bg-black/20 text-slate-950"
+                          : "bg-amber-400/20 text-amber-300 border border-amber-400/30"
+                      }`}>
+                        {managerTaskCount}
+                      </span>
+                    )}
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setCategoryFilter("gigs_logistics")}
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition border cursor-pointer ${
+                    categoryFilter === "gigs_logistics"
+                      ? "bg-emerald-500 text-slate-950 border-emerald-400 font-black shadow-sm"
+                      : "bg-slate-950/70 text-emerald-400 border-slate-800 hover:text-white"
+                  }`}
+                >
+                  Gigs &amp; Logistics
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCategoryFilter("rehearsals")}
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition border cursor-pointer ${
+                    categoryFilter === "rehearsals"
+                      ? "bg-sky-400 text-slate-950 border-sky-300 font-black shadow-sm"
+                      : "bg-slate-950/70 text-sky-400 border-slate-800 hover:text-white"
+                  }`}
+                >
+                  Rehearsals
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCategoryFilter("announcements")}
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition border cursor-pointer ${
+                    categoryFilter === "announcements"
+                      ? "bg-purple-500 text-white border-purple-400 font-black shadow-sm"
+                      : "bg-slate-950/70 text-purple-400 border-slate-800 hover:text-white"
+                  }`}
+                >
+                  Announcements
+                </button>
+              </div>
             </div>
 
-            <div className="flex items-center gap-3">
-              <label className="flex items-center gap-2 text-xs text-slate-300 select-none cursor-pointer">
+            {/* Right Controls: Unread Toggle, Sort Field & Direction, Mark All Read */}
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-300 select-none cursor-pointer">
                 <input
                   type="checkbox"
                   checked={onlyUnread}
                   onChange={(e) => setOnlyUnread(e.target.checked)}
-                  className="rounded border-slate-700 text-yellow-400 focus:ring-yellow-400 bg-slate-900"
+                  className="rounded border-slate-700 text-yellow-400 focus:ring-yellow-400 bg-slate-950"
                 />
                 <span>Unread only</span>
               </label>
+
+              <div className="flex items-center gap-1.5 border-l border-slate-800 pl-2.5">
+                <select
+                  aria-label="Sort inbox by"
+                  value={sortField}
+                  onChange={(e) => setSortField(e.target.value as "date" | "priority" | "title")}
+                  className="px-2 py-1 rounded-lg bg-slate-950 border border-slate-800 text-[11px] font-bold text-slate-200 focus:outline-none focus:border-yellow-400 cursor-pointer"
+                >
+                  <option value="date">Sort: Date</option>
+                  <option value="priority">Sort: Priority</option>
+                  <option value="title">Sort: Title</option>
+                </select>
+
+                <button
+                  type="button"
+                  onClick={() => setSortDirection((prev) => (prev === "asc" ? "desc" : "asc"))}
+                  title={`Sorting by ${sortField} ${sortDirection === "asc" ? "Ascending" : "Descending"}. Click to toggle.`}
+                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white bg-slate-800/70 hover:bg-slate-700 border border-slate-700/80 transition cursor-pointer"
+                >
+                  {sortDirection === "asc" ? (
+                    <ArrowUp className="w-3.5 h-3.5 text-yellow-400" />
+                  ) : (
+                    <ArrowDown className="w-3.5 h-3.5 text-yellow-400" />
+                  )}
+                  <span>
+                    {sortField === "date" ? "Date" : sortField === "priority" ? "Priority" : "Title"}{" "}
+                    {sortDirection === "asc" ? "Asc" : "Desc"}
+                  </span>
+                </button>
+              </div>
 
               {unreadCount > 0 && (
                 <button
                   type="button"
                   onClick={handleMarkAllRead}
-                  className="text-xs text-slate-400 hover:text-yellow-400 font-semibold flex items-center gap-1 transition cursor-pointer"
+                  className="text-[11px] text-slate-400 hover:text-yellow-400 font-semibold flex items-center gap-1 border-l border-slate-800 pl-2.5 transition cursor-pointer"
                 >
                   <CheckCheck className="w-3.5 h-3.5" /> Mark all read
                 </button>
@@ -604,10 +717,10 @@ export default function MemberNotificationsPage() {
             </div>
           </div>
 
-          {/* Section: Manager Tasks & Action Queue */}
-          {(categoryFilter === "all" || categoryFilter === "tasks") && allManagerTasks.length > 0 && (
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3.5 shadow-xl">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+          {/* Section: Manager Tasks & Action Queue (Full-Width Portal List) */}
+          {(categoryFilter === "all" || categoryFilter === "tasks") && filteredManagerTasks.length > 0 && (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-1">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-mono font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
                     <Sparkles className="w-4 h-4 text-amber-400" />
@@ -628,58 +741,77 @@ export default function MemberNotificationsPage() {
                 )}
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {allManagerTasks
-                  .filter((task) => !onlyUnread || !isTaskDismissed(task.id))
-                  .map((task) => {
-                    const isDismissed = isTaskDismissed(task.id);
-                    return (
-                      <div
-                        key={task.id}
-                        className={`p-4 rounded-xl border transition flex flex-col justify-between gap-3 ${
-                          isDismissed
-                            ? "bg-slate-950/40 border-slate-800/60 opacity-60"
-                            : task.priority === "urgent"
-                            ? "bg-rose-950/20 border-rose-500/30 ring-1 ring-rose-500/20"
-                            : "bg-slate-950/70 border-slate-800 hover:border-slate-700"
-                        }`}
-                      >
-                        <div className="space-y-2">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="flex items-center gap-2 min-w-0">
-                              <div className="p-1.5 rounded-lg bg-black/50 border border-slate-800 shrink-0">
-                                {getTaskIcon(task.category)}
-                              </div>
-                              <span className="text-xs sm:text-sm font-bold text-white truncate">
-                                {task.title}
-                              </span>
-                            </div>
-                            <span
-                              className={`text-[10px] font-mono px-2 py-0.5 rounded-full font-bold shrink-0 ${
-                                isDismissed
-                                  ? "bg-slate-800 text-slate-400 border border-slate-700"
-                                  : task.priority === "urgent"
-                                  ? "bg-rose-500 text-white"
-                                  : "bg-amber-400/20 text-amber-300 border border-amber-400/30"
-                              }`}
-                            >
-                              {isDismissed ? "Cleared" : `${task.count} Pending`}
-                            </span>
+              <div className="space-y-3">
+                {filteredManagerTasks.map((task) => {
+                  const isDismissed = isTaskDismissed(task.id);
+                  const activeTask = activeManagerTasks.find((t) => t.id === task.id);
+                  const displayCount = activeTask ? activeTask.count : task.count;
+
+                  return (
+                    <div
+                      key={task.id}
+                      className={`bg-slate-900 border rounded-2xl p-4 sm:p-5 transition-all shadow-sm ${
+                        isDismissed
+                          ? "border-slate-800/80 opacity-75 hover:opacity-100 hover:border-slate-700"
+                          : task.priority === "urgent"
+                          ? "border-rose-500/40 ring-1 ring-rose-500/20"
+                          : "border-yellow-400/35 ring-1 ring-yellow-400/15 hover:border-yellow-400/60"
+                      }`}
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div className="flex items-start gap-3 min-w-0 flex-1">
+                          <div className="p-2 rounded-xl bg-slate-950 border border-slate-800 shrink-0 mt-0.5">
+                            {getTaskIcon(task.category)}
                           </div>
-                          <p className="text-xs text-slate-300 leading-relaxed">
-                            {task.description}
-                          </p>
-                          {task.latestSummary && (
-                            <p className="text-[11px] text-yellow-400/90 font-medium truncate">
-                              {task.latestSummary}
+
+                          <div className="space-y-1 min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span
+                                className={`text-[10px] font-mono px-2 py-0.5 rounded border uppercase tracking-wider font-bold ${
+                                  isDismissed
+                                    ? "bg-slate-800 text-slate-400 border-slate-700"
+                                    : task.priority === "urgent"
+                                    ? "bg-rose-500 text-white border-rose-500"
+                                    : "bg-amber-400/15 text-amber-300 border-amber-400/30"
+                                }`}
+                              >
+                                {isDismissed ? "Cleared" : `${displayCount} Pending`}
+                              </span>
+
+                              {task.priority === "urgent" && !isDismissed && (
+                                <span className="text-[10px] font-bold bg-rose-500 text-white px-2 py-0.5 rounded flex items-center gap-1 animate-pulse">
+                                  <AlertTriangle className="w-3 h-3" /> Urgent
+                                </span>
+                              )}
+
+                              {task.latestActivityAt && (
+                                <span className="text-[11px] font-mono text-slate-500 flex items-center gap-1">
+                                  <Clock className="w-3 h-3" />
+                                  {formatTimeAgo(task.latestActivityAt)}
+                                </span>
+                              )}
+                            </div>
+
+                            <h2 className="text-sm sm:text-base font-extrabold text-white">
+                              {task.title}
+                            </h2>
+
+                            <p className="text-xs text-slate-300 leading-relaxed">
+                              {task.description}
                             </p>
-                          )}
+
+                            {task.latestSummary && (
+                              <p className="text-xs text-yellow-400/90 font-medium truncate">
+                                {task.latestSummary}
+                              </p>
+                            )}
+                          </div>
                         </div>
 
-                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
+                        <div className="flex items-center gap-2 shrink-0 sm:pl-4 sm:border-l sm:border-slate-800/80">
                           <Link
                             href={task.href}
-                            className="text-xs font-bold text-yellow-400 hover:text-yellow-300 transition flex items-center gap-1"
+                            className="inline-flex items-center gap-1.5 text-xs font-bold text-yellow-400 bg-yellow-400/10 hover:bg-yellow-400/20 border border-yellow-400/30 px-3 py-2 rounded-xl transition whitespace-nowrap"
                           >
                             <span>Open Workstation</span>
                             <ArrowRight className="w-3.5 h-3.5" />
@@ -689,7 +821,7 @@ export default function MemberNotificationsPage() {
                             <button
                               type="button"
                               onClick={() => undismissTask(task.id)}
-                              className="text-xs text-slate-400 hover:text-white transition px-2 py-1 rounded hover:bg-slate-800 cursor-pointer"
+                              className="px-3 py-2 rounded-xl text-xs font-bold text-slate-400 hover:text-white bg-slate-950 border border-slate-800 hover:border-slate-700 transition cursor-pointer"
                             >
                               Restore
                             </button>
@@ -697,7 +829,7 @@ export default function MemberNotificationsPage() {
                             <button
                               type="button"
                               onClick={() => dismissTask(task.id)}
-                              className="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-300 hover:text-emerald-400 hover:bg-emerald-500/10 border border-slate-800 hover:border-emerald-500/30 transition flex items-center gap-1 cursor-pointer"
+                              className="px-3 py-2 rounded-xl text-xs font-bold text-slate-300 hover:text-emerald-400 hover:bg-emerald-500/10 bg-slate-950 border border-slate-800 hover:border-emerald-500/30 transition flex items-center gap-1.5 cursor-pointer"
                               title="Clear this task from notifications"
                             >
                               <Check className="w-3.5 h-3.5 text-emerald-400" />
@@ -706,8 +838,9 @@ export default function MemberNotificationsPage() {
                           )}
                         </div>
                       </div>
-                    );
-                  })}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -817,33 +950,38 @@ export default function MemberNotificationsPage() {
               );
             })}
 
-            {filteredNotifications.length === 0 && (categoryFilter !== "tasks" && (categoryFilter !== "all" || allManagerTasks.length === 0)) && (
+            {filteredNotifications.length === 0 && (categoryFilter !== "tasks" && (categoryFilter !== "all" || filteredManagerTasks.length === 0)) && (
               <div className="bg-slate-900 border border-slate-800 rounded-2xl p-12 text-center space-y-3">
                 <Bell className="w-8 h-8 text-slate-600 mx-auto" />
                 <h3 className="text-sm font-bold text-white">No Notifications Found</h3>
                 <p className="text-xs text-slate-400 max-w-sm mx-auto">
                   {onlyUnread
-                    ? "You've caught up on all unread notifications! Check the 'All' tab to review previous updates."
+                    ? "You've caught up on all unread notifications! Uncheck 'Unread only' to review previous updates."
                     : "No notifications matched your current filter criteria."}
                 </p>
-                {onlyUnread && (
+                {(onlyUnread || searchQuery.trim()) && (
                   <button
                     type="button"
-                    onClick={() => setOnlyUnread(false)}
-                    className="text-xs font-bold text-yellow-400 hover:text-yellow-300"
+                    onClick={() => {
+                      setOnlyUnread(false);
+                      setSearchQuery("");
+                    }}
+                    className="text-xs font-bold text-yellow-400 hover:text-yellow-300 cursor-pointer"
                   >
-                    View All Notifications
+                    Reset Filters
                   </button>
                 )}
               </div>
             )}
 
-            {categoryFilter === "tasks" && allManagerTasks.length === 0 && (
+            {categoryFilter === "tasks" && filteredManagerTasks.length === 0 && (
               <div className="bg-slate-900 border border-slate-800 rounded-2xl p-12 text-center space-y-3">
                 <CheckCircle2 className="w-8 h-8 text-emerald-400 mx-auto" />
                 <h3 className="text-sm font-bold text-white">Manager Action Queue Clear</h3>
                 <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                  No pending operational tasks or manager review items currently in queue.
+                  {onlyUnread || searchQuery.trim()
+                    ? "No active manager tasks match your current filters."
+                    : "No pending operational tasks or manager review items currently in queue."}
                 </p>
               </div>
             )}

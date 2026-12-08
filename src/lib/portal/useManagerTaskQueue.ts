@@ -42,6 +42,7 @@ export interface ManagerTaskItem {
   title: string;
   description: string;
   latestSummary?: string;
+  latestActivityAt?: string;
   count: number;
   itemIds: string[];
   href: string;
@@ -68,6 +69,7 @@ export interface ManagerTaskQueueResult {
 interface QueueSnapshotState {
   ids: string[];
   latestSummary?: string;
+  latestActivityAt?: string;
 }
 
 const EMPTY_QUEUE: QueueSnapshotState = { ids: [] };
@@ -82,6 +84,10 @@ function getCreatedAtMs(value: unknown): number {
     return (value as { toMillis: () => number }).toMillis();
   }
   return 0;
+}
+
+function getLatestIsoFromMs(ms: number): string | undefined {
+  return ms > 0 ? new Date(ms).toISOString() : undefined;
 }
 
 function useDismissedTaskIds(storageKey: string): [Record<string, string[]>, (next: Record<string, string[]>) => void] {
@@ -249,6 +255,7 @@ export function useManagerTaskQueue(): ManagerTaskQueueResult {
         setInquiryQueue({
           ids: rows.map((r) => r.id),
           latestSummary: rows[0]?.summary,
+          latestActivityAt: getLatestIsoFromMs(rows[0]?.createdAtMs ?? 0),
         });
       },
       (err) => console.warn("Notice: inquiries count subscriber note:", err)
@@ -270,14 +277,17 @@ export function useManagerTaskQueue(): ManagerTaskQueueResult {
       collection(db, "suggestions"),
       (snap) => {
         const ids: string[] = [];
+        let latestMs = 0;
         snap.forEach((d) => {
           const data = d.data();
           const st = data.status;
           if (!data.isArchived && (st === "submitted" || st === "under_review" || st === "pitched" || st === "in_review")) {
             ids.push(d.id);
+            const ms = Math.max(getCreatedAtMs(data.createdAt), getCreatedAtMs(data.updatedAt));
+            if (ms > latestMs) latestMs = ms;
           }
         });
-        setSuggestionQueue({ ids });
+        setSuggestionQueue({ ids, latestActivityAt: getLatestIsoFromMs(latestMs) });
       },
       (err) => console.warn("Notice: suggestions count subscriber note:", err)
     );
@@ -299,8 +309,14 @@ export function useManagerTaskQueue(): ManagerTaskQueueResult {
       q,
       (snap) => {
         const ids: string[] = [];
-        snap.forEach((d) => ids.push(d.id));
-        setFlaggedCommentQueue({ ids });
+        let latestMs = 0;
+        snap.forEach((d) => {
+          ids.push(d.id);
+          const data = d.data();
+          const ms = Math.max(getCreatedAtMs(data.updatedAt), getCreatedAtMs(data.createdAt));
+          if (ms > latestMs) latestMs = ms;
+        });
+        setFlaggedCommentQueue({ ids, latestActivityAt: getLatestIsoFromMs(latestMs) });
       },
       (err) => console.warn("Notice: flagged comments subscriber note:", err)
     );
@@ -340,6 +356,7 @@ export function useManagerTaskQueue(): ManagerTaskQueueResult {
         setContactInboxQueue({
           ids: rows.map((r) => r.id),
           latestSummary: rows[0]?.summary,
+          latestActivityAt: getLatestIsoFromMs(rows[0]?.createdAtMs ?? 0),
         });
       },
       (err) => console.warn("Notice: contact inbox count subscriber note:", err)
@@ -376,6 +393,7 @@ export function useManagerTaskQueue(): ManagerTaskQueueResult {
         setTestimonialQueue({
           ids: rows.map((r) => r.id),
           latestSummary: rows[0]?.summary,
+          latestActivityAt: getLatestIsoFromMs(rows[0]?.createdAtMs ?? 0),
         });
       },
       (err) => console.warn("Notice: testimonials count subscriber note:", err)
@@ -398,8 +416,14 @@ export function useManagerTaskQueue(): ManagerTaskQueueResult {
       q,
       (snap) => {
         const ids: string[] = [];
-        snap.forEach((d) => ids.push(d.id));
-        setReimbursementQueue({ ids });
+        let latestMs = 0;
+        snap.forEach((d) => {
+          ids.push(d.id);
+          const data = d.data();
+          const ms = Math.max(getCreatedAtMs(data.createdAt), getCreatedAtMs(data.updatedAt));
+          if (ms > latestMs) latestMs = ms;
+        });
+        setReimbursementQueue({ ids, latestActivityAt: getLatestIsoFromMs(latestMs) });
       },
       (err) => console.warn("Notice: reimbursements count subscriber note:", err)
     );
@@ -443,6 +467,7 @@ export function useManagerTaskQueue(): ManagerTaskQueueResult {
         setAuditionQueue({
           ids: rows.map((r) => r.id),
           latestSummary: rows[0]?.summary,
+          latestActivityAt: getLatestIsoFromMs(rows[0]?.createdAtMs ?? 0),
         });
       },
       (err) => console.warn("Notice: auditions count subscriber note:", err)
@@ -465,8 +490,14 @@ export function useManagerTaskQueue(): ManagerTaskQueueResult {
       q,
       (snap) => {
         const ids: string[] = [];
-        snap.forEach((d) => ids.push(d.id));
-        setPendingUserQueue({ ids });
+        let latestMs = 0;
+        snap.forEach((d) => {
+          ids.push(d.id);
+          const data = d.data();
+          const ms = Math.max(getCreatedAtMs(data.createdAt), getCreatedAtMs(data.updatedAt));
+          if (ms > latestMs) latestMs = ms;
+        });
+        setPendingUserQueue({ ids, latestActivityAt: getLatestIsoFromMs(latestMs) });
       },
       (err) => console.warn("Notice: pending users subscriber note:", err)
     );
@@ -522,6 +553,7 @@ export function useManagerTaskQueue(): ManagerTaskQueueResult {
         category: "comments",
         title: "Comment Moderation",
         description: `${count} comment${count === 1 ? "" : "s"} flagged by members for review`,
+        latestActivityAt: flaggedCommentQueue.latestActivityAt,
         count,
         itemIds: flaggedCommentQueue.ids,
         href: "/admin/comments",
@@ -537,6 +569,7 @@ export function useManagerTaskQueue(): ManagerTaskQueueResult {
         title: "Gig Booking Inquiries",
         description: `${count} new gig booking ${count === 1 ? "inquiry" : "inquiries"} from the public website`,
         latestSummary: inquiryQueue.latestSummary,
+        latestActivityAt: inquiryQueue.latestActivityAt,
         count,
         itemIds: inquiryQueue.ids,
         href: "/admin/inquiries",
@@ -552,6 +585,7 @@ export function useManagerTaskQueue(): ManagerTaskQueueResult {
         title: "Public Contact Messages",
         description: `${count} new contact form ${count === 1 ? "submission" : "submissions"} awaiting reply`,
         latestSummary: contactInboxQueue.latestSummary,
+        latestActivityAt: contactInboxQueue.latestActivityAt,
         count,
         itemIds: contactInboxQueue.ids,
         href: "/admin/contact-inbox",
@@ -567,6 +601,7 @@ export function useManagerTaskQueue(): ManagerTaskQueueResult {
         title: "Public Fan Reviews",
         description: `${count} submitted testimonial${count === 1 ? "" : "s"} pending approval`,
         latestSummary: testimonialQueue.latestSummary,
+        latestActivityAt: testimonialQueue.latestActivityAt,
         count,
         itemIds: testimonialQueue.ids,
         href: "/admin/testimonials",
@@ -582,6 +617,7 @@ export function useManagerTaskQueue(): ManagerTaskQueueResult {
         title: "Musician Auditions",
         description: `${count} prospective player application${count === 1 ? "" : "s"} to review`,
         latestSummary: auditionQueue.latestSummary,
+        latestActivityAt: auditionQueue.latestActivityAt,
         count,
         itemIds: auditionQueue.ids,
         href: "/admin/auditions",
@@ -596,6 +632,7 @@ export function useManagerTaskQueue(): ManagerTaskQueueResult {
         category: "suggestions",
         title: "Song Pitches & Feedback",
         description: `${count} suggestion${count === 1 ? "" : "s"} awaiting catalog review`,
+        latestActivityAt: suggestionQueue.latestActivityAt,
         count,
         itemIds: suggestionQueue.ids,
         href: "/admin/suggestions",
@@ -610,6 +647,7 @@ export function useManagerTaskQueue(): ManagerTaskQueueResult {
         category: "reimbursements",
         title: "Expense Claims",
         description: `${count} reimbursement claim${count === 1 ? "" : "s"} pending review`,
+        latestActivityAt: reimbursementQueue.latestActivityAt,
         count,
         itemIds: reimbursementQueue.ids,
         href: "/portal/reimbursements",
@@ -624,6 +662,7 @@ export function useManagerTaskQueue(): ManagerTaskQueueResult {
         category: "onboarding",
         title: "Member Onboarding",
         description: `${count} new account${count === 1 ? "" : "s"} pending roster approval`,
+        latestActivityAt: pendingUserQueue.latestActivityAt,
         count,
         itemIds: pendingUserQueue.ids,
         href: "/admin/roster",
