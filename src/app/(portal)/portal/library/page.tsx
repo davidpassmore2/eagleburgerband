@@ -26,6 +26,8 @@ import {
   getLegacyStatusForCategory,
   calculateTuneScore,
   CatalogSettingsSchema,
+  CategoryDriveFolderUrls,
+  DEFAULT_CATEGORY_DRIVE_FOLDER_URLS,
 } from "@/lib/schema/tune";
 import { 
   Music2, 
@@ -173,11 +175,17 @@ export default function UnifiedRepertoireLibraryPage() {
   const canManage = Boolean(profile && (canManageCatalog(profile) || userIsAdmin));
   const currentUserId = firebaseUser?.uid || profile?.uid || "";
 
-  // Catalog-level Parent Google Drive Folder
+  // Catalog-level Parent Google Drive Folder & Per-Category Folders
   const [catalogDriveUrl, setCatalogDriveUrl] = useState("");
+  const [categoryDriveUrls, setCategoryDriveUrls] = useState<CategoryDriveFolderUrls>({
+    ...DEFAULT_CATEGORY_DRIVE_FOLDER_URLS,
+  });
   const [isEditingCatalogDrive, setIsEditingCatalogDrive] = useState(false);
   const [catalogDriveDraft, setCatalogDriveDraft] = useState("");
   const [savingCatalogDrive, setSavingCatalogDrive] = useState(false);
+  const [editingCategoryDrive, setEditingCategoryDrive] = useState<TuneCategory | null>(null);
+  const [categoryDriveDraft, setCategoryDriveDraft] = useState("");
+  const [savingCategoryDrive, setSavingCategoryDrive] = useState(false);
 
   const [tunes, setTunes] = useState<UnifiedTune[]>([]);
   const [members, setMembers] = useState<MemberOption[]>([]);
@@ -317,9 +325,11 @@ export default function UnifiedRepertoireLibraryPage() {
           const parsed = CatalogSettingsSchema.safeParse(snap.data());
           if (parsed.success) {
             setCatalogDriveUrl(parsed.data.parentDriveFolderUrl);
+            setCategoryDriveUrls(parsed.data.categoryDriveFolderUrls);
           }
         } else {
           setCatalogDriveUrl("");
+          setCategoryDriveUrls({ ...DEFAULT_CATEGORY_DRIVE_FOLDER_URLS });
         }
       },
       (err) => console.warn("Notice: catalog settings listener note:", err)
@@ -584,6 +594,7 @@ export default function UnifiedRepertoireLibraryPage() {
     try {
       const payload = CatalogSettingsSchema.parse({
         parentDriveFolderUrl: trimmed,
+        categoryDriveFolderUrls: categoryDriveUrls,
         updatedAt: new Date().toISOString(),
         updatedByUid: currentUserId,
       });
@@ -595,6 +606,40 @@ export default function UnifiedRepertoireLibraryPage() {
       toast.error("Failed to save catalog Drive folder URL.");
     } finally {
       setSavingCatalogDrive(false);
+    }
+  };
+
+  // Save Per-Category Google Drive Folder (Admins only)
+  const handleSaveCategoryDriveUrl = async (e: React.FormEvent, category: TuneCategory) => {
+    e.preventDefault();
+    if (!userIsAdmin) return;
+    const trimmed = categoryDriveDraft.trim();
+    if (trimmed && !trimmed.startsWith("https://") && !trimmed.startsWith("http://")) {
+      toast.error("Please enter a valid http:// or https:// Google Drive folder URL.");
+      return;
+    }
+
+    setSavingCategoryDrive(true);
+    try {
+      const nextCategoryUrls: CategoryDriveFolderUrls = {
+        ...categoryDriveUrls,
+        [category]: trimmed,
+      };
+      const payload = CatalogSettingsSchema.parse({
+        parentDriveFolderUrl: catalogDriveUrl,
+        categoryDriveFolderUrls: nextCategoryUrls,
+        updatedAt: new Date().toISOString(),
+        updatedByUid: currentUserId,
+      });
+      await setDoc(doc(db, "system_config", "catalog_settings"), payload, { merge: true });
+      const label = TUNE_CATEGORY_MAP[category].label;
+      toast.success(trimmed ? `${label} Google Drive folder saved.` : `${label} Google Drive folder cleared.`);
+      setEditingCategoryDrive(null);
+    } catch (err) {
+      console.error("Failed to save category Drive URL:", err);
+      toast.error("Failed to save category Drive folder URL.");
+    } finally {
+      setSavingCategoryDrive(false);
     }
   };
 
@@ -946,28 +991,103 @@ export default function UnifiedRepertoireLibraryPage() {
       <div className="space-y-8">
         {groupedTunes.map(({ meta, items }) => {
           const catStyle = CATEGORY_STYLES[meta.id];
+          const catDriveUrl = categoryDriveUrls[meta.id] || "";
+          const isEditingThisCatDrive = editingCategoryDrive === meta.id;
+          const isSafeCatDriveUrl =
+            catDriveUrl.startsWith("https://") || catDriveUrl.startsWith("http://");
+
           return (
             <section key={meta.id} aria-label={meta.label} className="space-y-3">
               {/* Prominent Category Header Banner */}
-              <div className={`border rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${catStyle.banner}`}>
-                <div className="flex items-start sm:items-center gap-3 min-w-0">
-                  <div className={`p-2 rounded-xl bg-slate-950/70 border shrink-0 ${catStyle.badge}`}>
-                    {getCategoryIcon(meta.id, "w-5 h-5")}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h2 className={`text-base sm:text-lg font-extrabold uppercase tracking-wide ${catStyle.heading}`}>
-                        {meta.label}
-                      </h2>
-                      <span className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded-full border ${catStyle.countPill}`}>
-                        {items.length} {items.length === 1 ? "song" : "songs"}
-                      </span>
+              <div className={`border rounded-2xl p-4 space-y-3 ${catStyle.banner}`}>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start sm:items-center gap-3 min-w-0">
+                    <div className={`p-2 rounded-xl bg-slate-950/70 border shrink-0 ${catStyle.badge}`}>
+                      {getCategoryIcon(meta.id, "w-5 h-5")}
                     </div>
-                    <p className="text-xs text-slate-300 mt-0.5 leading-relaxed">
-                      {meta.description}
-                    </p>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h2 className={`text-base sm:text-lg font-extrabold uppercase tracking-wide ${catStyle.heading}`}>
+                          {meta.label}
+                        </h2>
+                        <span className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded-full border ${catStyle.countPill}`}>
+                          {items.length} {items.length === 1 ? "song" : "songs"}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-300 mt-0.5 leading-relaxed">
+                        {meta.description}
+                      </p>
+                    </div>
                   </div>
+
+                  {/* Category Google Drive Folder Controls */}
+                  {(isSafeCatDriveUrl || userIsAdmin) && !isEditingThisCatDrive && (
+                    <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                      {isSafeCatDriveUrl && (
+                        <a
+                          href={catDriveUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-950/80 hover:bg-slate-950 border border-slate-700 hover:border-yellow-400/50 text-yellow-400 text-xs font-bold transition"
+                        >
+                          <FolderOpen className="w-3.5 h-3.5" />
+                          <span>Drive Folder</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
+                      {userIsAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCategoryDriveDraft(catDriveUrl);
+                            setEditingCategoryDrive(meta.id);
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-950/70 hover:bg-slate-900 border border-slate-700 text-slate-200 hover:text-yellow-400 text-xs font-semibold transition cursor-pointer"
+                          title={`Set Google Drive folder URL for ${meta.label}`}
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                          <span>{catDriveUrl ? "Edit Folder" : "Set Folder URL"}</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
+
+                {userIsAdmin && isEditingThisCatDrive && (
+                  <form
+                    onSubmit={(e) => handleSaveCategoryDriveUrl(e, meta.id)}
+                    className="flex flex-col sm:flex-row sm:items-center gap-2.5 pt-2.5 border-t border-slate-700/50"
+                  >
+                    <div className="flex items-center gap-1.5 shrink-0 text-xs font-bold text-slate-200">
+                      <FolderOpen className="w-3.5 h-3.5 text-yellow-400" />
+                      <span>{meta.label} Drive URL:</span>
+                    </div>
+                    <input
+                      type="url"
+                      value={categoryDriveDraft}
+                      onChange={(e) => setCategoryDriveDraft(e.target.value)}
+                      placeholder="https://drive.google.com/drive/folders/..."
+                      className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-yellow-400"
+                    />
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="submit"
+                        disabled={savingCategoryDrive}
+                        className="px-3 py-1.5 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer"
+                      >
+                        {savingCategoryDrive ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                        <span>Save</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingCategoryDrive(null)}
+                        className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs transition cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </form>
+                )}
               </div>
 
               {/* Category Songs List */}

@@ -20,6 +20,9 @@ import {
   normalizeTuneCategory,
   calculateTuneScore,
   ChartAttachment,
+  CatalogSettingsSchema,
+  CategoryDriveFolderUrls,
+  DEFAULT_CATEGORY_DRIVE_FOLDER_URLS,
 } from "@/lib/schema/tune";
 import { dispatchPortalInteraction } from "@/lib/metrics/usageTracker";
 import { toast } from "@/lib/context/ToastContext";
@@ -157,18 +160,25 @@ export default function SongDetailPage() {
   const [editMeter, setEditMeter] = useState("4/4");
   const [editTags, setEditTags] = useState("");
 
-  // Catalog-level parent Google Drive folder URL
+  // Catalog-level & category-level parent Google Drive folder URLs
   const [catalogDriveUrl, setCatalogDriveUrl] = useState("");
+  const [categoryDriveUrls, setCategoryDriveUrls] = useState<CategoryDriveFolderUrls>({
+    ...DEFAULT_CATEGORY_DRIVE_FOLDER_URLS,
+  });
 
   useEffect(() => {
     const unsub = onSnapshot(
       doc(db, "system_config", "catalog_settings"),
       (snap) => {
         if (snap.exists()) {
-          const data = snap.data();
-          setCatalogDriveUrl(typeof data.parentDriveFolderUrl === "string" ? data.parentDriveFolderUrl : "");
+          const parsed = CatalogSettingsSchema.safeParse(snap.data());
+          if (parsed.success) {
+            setCatalogDriveUrl(parsed.data.parentDriveFolderUrl);
+            setCategoryDriveUrls(parsed.data.categoryDriveFolderUrls);
+          }
         } else {
           setCatalogDriveUrl("");
+          setCategoryDriveUrls({ ...DEFAULT_CATEGORY_DRIVE_FOLDER_URLS });
         }
       },
       (err) => console.warn("Catalog settings listener notice:", err)
@@ -443,6 +453,7 @@ export default function SongDetailPage() {
   const catMeta = TUNE_CATEGORY_MAP[song.category];
   const catStyle = CATEGORY_BADGE_STYLES[song.category];
   const parentFolderHref = getSafeExternalUrl(song.parentChartFolderUrl || song.driveLink);
+  const categoryFolderHref = getSafeExternalUrl(categoryDriveUrls[song.category]);
   const catalogFolderHref = getSafeExternalUrl(catalogDriveUrl);
   const hasUpvoted = song.upvoteUids.includes(currentUserId);
   const hasDownvoted = song.downvoteUids.includes(currentUserId);
@@ -784,6 +795,27 @@ export default function SongDetailPage() {
             </a>
           )}
         </div>
+
+        {/* Category Google Drive Folder (if configured) */}
+        {categoryFolderHref && (
+          <div className="bg-slate-950/50 border border-slate-800/80 rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 text-slate-300 min-w-0">
+              {getCategoryIcon(song.category, "w-3.5 h-3.5 shrink-0 text-yellow-400")}
+              <span className="truncate">
+                {catMeta.label} Google Drive Folder: <span className="text-slate-400 font-mono">{categoryFolderHref}</span>
+              </span>
+            </div>
+            <a
+              href={categoryFolderHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-xs font-bold text-yellow-400 hover:text-yellow-300 shrink-0"
+            >
+              <span>Open {catMeta.label} Folder</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          </div>
+        )}
 
         {/* Parent Song Catalog Google Drive Folder (if configured) */}
         {catalogFolderHref && (

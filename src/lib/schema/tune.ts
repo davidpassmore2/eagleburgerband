@@ -174,8 +174,29 @@ export type Tune = z.infer<typeof TuneSchema>;
 export type TuneStatus = z.infer<typeof TuneStatusEnum>;
 export type ChartAttachment = z.infer<typeof ChartAttachmentSchema>;
 
+export const CategoryDriveFolderUrlsSchema = z.object({
+  a_list: z.string().default(""),
+  b_list: z.string().default(""),
+  in_development: z.string().default(""),
+  on_the_bubble: z.string().default(""),
+  junk_pile: z.string().default(""),
+});
+
+export type CategoryDriveFolderUrls = z.infer<typeof CategoryDriveFolderUrlsSchema>;
+
+export const DEFAULT_CATEGORY_DRIVE_FOLDER_URLS: CategoryDriveFolderUrls = {
+  a_list: "",
+  b_list: "",
+  in_development: "",
+  on_the_bubble: "",
+  junk_pile: "",
+};
+
 export const CatalogSettingsSchema = z.object({
   parentDriveFolderUrl: z.string().default(""),
+  categoryDriveFolderUrls: CategoryDriveFolderUrlsSchema.default(
+    () => ({ ...DEFAULT_CATEGORY_DRIVE_FOLDER_URLS })
+  ),
   updatedAt: z.string().default(() => new Date().toISOString()),
   updatedByUid: z.string().default(""),
 });
