@@ -45,6 +45,9 @@ import {
   Loader2,
   AlertCircle,
   MessageSquare,
+  Edit3,
+  Save,
+  X,
 } from "lucide-react";
 
 interface SongDetailData {
@@ -145,6 +148,33 @@ export default function SongDetailPage() {
   const [notFound, setNotFound] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  // Inline Metadata Editor State (Key, Tempo, Time Signature, Tags)
+  const [isEditingMeta, setIsEditingMeta] = useState(false);
+  const [savingMeta, setSavingMeta] = useState(false);
+  const [editKeySignature, setEditKeySignature] = useState("");
+  const [editTempoBpm, setEditTempoBpm] = useState<string>("120");
+  const [editMeter, setEditMeter] = useState("4/4");
+  const [editTags, setEditTags] = useState("");
+
+  // Catalog-level parent Google Drive folder URL
+  const [catalogDriveUrl, setCatalogDriveUrl] = useState("");
+
+  useEffect(() => {
+    const unsub = onSnapshot(
+      doc(db, "system_config", "catalog_settings"),
+      (snap) => {
+        if (snap.exists()) {
+          const data = snap.data();
+          setCatalogDriveUrl(typeof data.parentDriveFolderUrl === "string" ? data.parentDriveFolderUrl : "");
+        } else {
+          setCatalogDriveUrl("");
+        }
+      },
+      (err) => console.warn("Catalog settings listener notice:", err)
+    );
+    return () => unsub();
+  }, []);
 
   useEffect(() => {
     if (!tuneId) {
@@ -316,6 +346,53 @@ export default function SongDetailPage() {
     }
   };
 
+  const handleOpenMetaEditor = () => {
+    if (!song) return;
+    setEditKeySignature(song.keySignature || "");
+    setEditTempoBpm(String(song.tempoBpm || 120));
+    setEditMeter(song.meter || "4/4");
+    setEditTags((song.tags || []).join(", "));
+    setIsEditingMeta(true);
+  };
+
+  const handleSaveMeta = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!song) return;
+    setSavingMeta(true);
+    try {
+      const parsedBpm = Number(editTempoBpm);
+      const safeBpm = Number.isFinite(parsedBpm) && parsedBpm > 0 ? Math.round(parsedBpm) : 120;
+      const safeKey = editKeySignature.trim();
+      const safeMeter = editMeter.trim() || "4/4";
+      const parsedTags = editTags
+        .split(",")
+        .map((t) => t.trim())
+        .filter(Boolean);
+
+      await setDoc(
+        doc(db, "tunes", song.id),
+        {
+          key: safeKey,
+          keySignature: safeKey,
+          tempoBpm: safeBpm,
+          tempo: `${safeBpm} BPM`,
+          meter: safeMeter,
+          timeSignature: safeMeter,
+          tags: parsedTags,
+          updatedAt: new Date().toISOString(),
+        },
+        { merge: true }
+      );
+      toast.success("Song details updated.");
+      setIsEditingMeta(false);
+    } catch (err) {
+      console.error("Failed to update song details:", err);
+      toast.error("Failed to update song details.");
+    } finally {
+      setSavingMeta(false);
+    }
+  };
+
   const handleToggleAudio = () => {
     if (!audioRef.current || !song?.audioSampleUrl) return;
     if (isPlaying) {
@@ -366,6 +443,7 @@ export default function SongDetailPage() {
   const catMeta = TUNE_CATEGORY_MAP[song.category];
   const catStyle = CATEGORY_BADGE_STYLES[song.category];
   const parentFolderHref = getSafeExternalUrl(song.parentChartFolderUrl || song.driveLink);
+  const catalogFolderHref = getSafeExternalUrl(catalogDriveUrl);
   const hasUpvoted = song.upvoteUids.includes(currentUserId);
   const hasDownvoted = song.downvoteUids.includes(currentUserId);
   const userRating = currentUserId ? song.ratings[currentUserId] : undefined;
@@ -438,6 +516,18 @@ export default function SongDetailPage() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            {canManage && !isEditingMeta && (
+              <button
+                type="button"
+                onClick={handleOpenMetaEditor}
+                className="px-3.5 py-2 rounded-xl border border-slate-700 bg-slate-950 hover:bg-slate-800 text-slate-200 hover:text-yellow-400 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+                title="Edit Key, Tempo, Time Signature, and Tags"
+              >
+                <Edit3 className="w-3.5 h-3.5 text-yellow-400" />
+                <span>Edit Details</span>
+              </button>
+            )}
+
             {song.audioSampleUrl && (
               <>
                 <audio
@@ -491,6 +581,116 @@ export default function SongDetailPage() {
             </div>
           </div>
         </div>
+
+        {/* Inline Editor for Key, Tempo, Time Signature & Tags */}
+        {canManage && isEditingMeta && (
+          <form
+            onSubmit={handleSaveMeta}
+            className="bg-slate-950/90 border border-yellow-400/30 rounded-xl p-4 space-y-4"
+          >
+            <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+              <span className="text-xs font-bold text-yellow-400 uppercase tracking-wider">
+                Manage Key, Tempo, Signature &amp; Tags
+              </span>
+              <button
+                type="button"
+                onClick={() => setIsEditingMeta(false)}
+                className="text-slate-400 hover:text-white cursor-pointer"
+                aria-label="Cancel editing"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="text-[11px] font-semibold text-slate-300 block mb-1">
+                  Key Signature
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Bb Major"
+                  value={editKeySignature}
+                  onChange={(e) => setEditKeySignature(e.target.value)}
+                  className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-yellow-400"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-slate-300 block mb-1">
+                  Tempo (BPM)
+                </label>
+                <input
+                  type="number"
+                  min={20}
+                  max={400}
+                  placeholder="120"
+                  value={editTempoBpm}
+                  onChange={(e) => setEditTempoBpm(e.target.value)}
+                  className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-yellow-400"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-slate-300 block mb-1">
+                  Time Signature
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. 4/4, 3/4, 6/8"
+                  value={editMeter}
+                  onChange={(e) => setEditMeter(e.target.value)}
+                  className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-yellow-400"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="text-[11px] font-semibold text-slate-300 block mb-1">
+                Tags (comma-separated)
+              </label>
+              <input
+                type="text"
+                placeholder="Street Beat, Parade, Funk, Crowd Favorite"
+                value={editTags}
+                onChange={(e) => setEditTags(e.target.value)}
+                className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-yellow-400"
+              />
+              {editTags.trim() && (
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  {editTags
+                    .split(",")
+                    .map((t) => t.trim())
+                    .filter(Boolean)
+                    .map((tag, idx) => (
+                      <span
+                        key={idx}
+                        className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-900 text-slate-300 border border-slate-700"
+                      >
+                        #{tag}
+                      </span>
+                    ))}
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+              <button
+                type="button"
+                onClick={() => setIsEditingMeta(false)}
+                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white bg-slate-800 hover:bg-slate-700 transition cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingMeta}
+                className="px-4 py-1.5 rounded-lg text-xs font-bold bg-yellow-400 hover:bg-yellow-300 text-slate-950 flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer"
+              >
+                {savingMeta ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                <span>Save Details</span>
+              </button>
+            </div>
+          </form>
+        )}
 
         {/* Category Context Note */}
         <div className={`border rounded-xl p-3 text-xs flex items-start gap-2.5 ${catStyle.banner}`}>
@@ -584,6 +784,27 @@ export default function SongDetailPage() {
             </a>
           )}
         </div>
+
+        {/* Parent Song Catalog Google Drive Folder (if configured) */}
+        {catalogFolderHref && (
+          <div className="bg-slate-950/50 border border-slate-800/80 rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 text-slate-300 min-w-0">
+              <FolderOpen className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              <span className="truncate">
+                Master Song Catalog Drive Folder: <span className="text-slate-400 font-mono">{catalogFolderHref}</span>
+              </span>
+            </div>
+            <a
+              href={catalogFolderHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-xs font-bold text-yellow-400 hover:text-yellow-300 shrink-0"
+            >
+              <span>Open Catalog Folder</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          </div>
+        )}
 
         {/* Individual Charts List */}
         <div className="space-y-2">

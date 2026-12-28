@@ -25,6 +25,7 @@ import {
   normalizeTuneCategory,
   getLegacyStatusForCategory,
   calculateTuneScore,
+  CatalogSettingsSchema,
 } from "@/lib/schema/tune";
 import { 
   Music2, 
@@ -49,6 +50,8 @@ import {
   CircleDot,
   BookmarkCheck,
   ExternalLink,
+  FolderOpen,
+  Save,
 } from "lucide-react";
 import Link from "next/link";
 import TuneCommentsModal from "@/components/portal/TuneCommentsModal";
@@ -166,8 +169,15 @@ interface MemberOption {
 
 export default function UnifiedRepertoireLibraryPage() {
   const { profile, firebaseUser, loading: authLoading } = useAuth();
-  const canManage = Boolean(profile && (canManageCatalog(profile) || isAdmin(profile)));
+  const userIsAdmin = Boolean(profile && isAdmin(profile));
+  const canManage = Boolean(profile && (canManageCatalog(profile) || userIsAdmin));
   const currentUserId = firebaseUser?.uid || profile?.uid || "";
+
+  // Catalog-level Parent Google Drive Folder
+  const [catalogDriveUrl, setCatalogDriveUrl] = useState("");
+  const [isEditingCatalogDrive, setIsEditingCatalogDrive] = useState(false);
+  const [catalogDriveDraft, setCatalogDriveDraft] = useState("");
+  const [savingCatalogDrive, setSavingCatalogDrive] = useState(false);
 
   const [tunes, setTunes] = useState<UnifiedTune[]>([]);
   const [members, setMembers] = useState<MemberOption[]>([]);
@@ -300,9 +310,25 @@ export default function UnifiedRepertoireLibraryPage() {
 
     fetchMembers();
 
+    const unsubCatalogSettings = onSnapshot(
+      doc(db, "system_config", "catalog_settings"),
+      (snap) => {
+        if (snap.exists()) {
+          const parsed = CatalogSettingsSchema.safeParse(snap.data());
+          if (parsed.success) {
+            setCatalogDriveUrl(parsed.data.parentDriveFolderUrl);
+          }
+        } else {
+          setCatalogDriveUrl("");
+        }
+      },
+      (err) => console.warn("Notice: catalog settings listener note:", err)
+    );
+
     return () => {
       unsubTunes();
       unsubGigs();
+      unsubCatalogSettings();
     };
   }, []);
 
@@ -544,6 +570,34 @@ export default function UnifiedRepertoireLibraryPage() {
     }
   };
 
+  // Save Catalog Parent Google Drive Folder (Admins only)
+  const handleSaveCatalogDriveUrl = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!userIsAdmin) return;
+    const trimmed = catalogDriveDraft.trim();
+    if (trimmed && !trimmed.startsWith("https://") && !trimmed.startsWith("http://")) {
+      toast.error("Please enter a valid http:// or https:// Google Drive folder URL.");
+      return;
+    }
+
+    setSavingCatalogDrive(true);
+    try {
+      const payload = CatalogSettingsSchema.parse({
+        parentDriveFolderUrl: trimmed,
+        updatedAt: new Date().toISOString(),
+        updatedByUid: currentUserId,
+      });
+      await setDoc(doc(db, "system_config", "catalog_settings"), payload, { merge: true });
+      toast.success(trimmed ? "Catalog Google Drive folder saved." : "Catalog Google Drive folder cleared.");
+      setIsEditingCatalogDrive(false);
+    } catch (err) {
+      console.error("Failed to save catalog Drive URL:", err);
+      toast.error("Failed to save catalog Drive folder URL.");
+    } finally {
+      setSavingCatalogDrive(false);
+    }
+  };
+
   // Delete Song
   const handleDeleteTune = async (tuneId: string, title: string) => {
     if (!confirm(`Are you sure you want to permanently delete "${title}" from the song catalog?`)) {
@@ -723,6 +777,87 @@ export default function UnifiedRepertoireLibraryPage() {
         </div>
 
       </div>
+
+      {/* Master Song Catalog Google Drive Folder Bar */}
+      {(catalogDriveUrl || userIsAdmin) && (
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-sm">
+          {isEditingCatalogDrive && userIsAdmin ? (
+            <form onSubmit={handleSaveCatalogDriveUrl} className="flex flex-col sm:flex-row sm:items-center gap-3">
+              <div className="flex items-center gap-2 shrink-0">
+                <FolderOpen className="w-4 h-4 text-yellow-400" />
+                <span className="text-xs font-bold text-white">Catalog Drive Folder URL:</span>
+              </div>
+              <input
+                type="url"
+                value={catalogDriveDraft}
+                onChange={(e) => setCatalogDriveDraft(e.target.value)}
+                placeholder="https://drive.google.com/drive/folders/..."
+                className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-yellow-400"
+              />
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="submit"
+                  disabled={savingCatalogDrive}
+                  className="px-3.5 py-2 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer"
+                >
+                  {savingCatalogDrive ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                  <span>Save</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsEditingCatalogDrive(false)}
+                  className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          ) : (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="p-2 rounded-xl bg-yellow-400/10 border border-yellow-400/20 text-yellow-400 shrink-0">
+                  <FolderOpen className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-white">
+                    Parent Song Catalog Google Drive Folder
+                  </div>
+                  <p className="text-[11px] text-slate-400 truncate">
+                    {catalogDriveUrl || "No master Google Drive folder URL configured yet."}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                {catalogDriveUrl && (catalogDriveUrl.startsWith("https://") || catalogDriveUrl.startsWith("http://")) && (
+                  <a
+                    href={catalogDriveUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-yellow-400/10 hover:bg-yellow-400/20 border border-yellow-400/30 text-yellow-400 font-bold text-xs transition"
+                  >
+                    <span>Open Folder</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
+                {userIsAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCatalogDriveDraft(catalogDriveUrl);
+                      setIsEditingCatalogDrive(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 hover:text-yellow-400 font-bold text-xs transition cursor-pointer"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                    <span>{catalogDriveUrl ? "Edit Folder" : "Set Folder URL"}</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Filter Toolbar (Strictly the 5 Official Categories + Separate Tag Filter) */}
       <div className="space-y-2.5 bg-slate-950/60 border border-slate-800/80 rounded-2xl p-3.5">

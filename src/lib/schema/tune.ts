@@ -174,6 +174,14 @@ export type Tune = z.infer<typeof TuneSchema>;
 export type TuneStatus = z.infer<typeof TuneStatusEnum>;
 export type ChartAttachment = z.infer<typeof ChartAttachmentSchema>;
 
+export const CatalogSettingsSchema = z.object({
+  parentDriveFolderUrl: z.string().default(""),
+  updatedAt: z.string().default(() => new Date().toISOString()),
+  updatedByUid: z.string().default(""),
+});
+
+export type CatalogSettings = z.infer<typeof CatalogSettingsSchema>;
+
 /**
  * Calculates average rating (1-5 stars) and count from member votes.
  */
