@@ -430,6 +430,7 @@ export default function UnifiedRepertoireLibraryPage() {
         chartContactName: contactName,
         tags: splitTags,
         notes: formNotes.trim(),
+        createdAt: editingTune?.createdAt || new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
 
@@ -551,9 +552,9 @@ export default function UnifiedRepertoireLibraryPage() {
           </p>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full md:w-auto">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap lg:flex-nowrap items-stretch sm:items-center gap-2.5 w-full md:w-auto">
           {/* Search Bar */}
-          <div className="relative w-full sm:w-64">
+          <div className="relative w-full sm:w-56">
             <Search className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
             <input
               type="text"
@@ -564,23 +565,39 @@ export default function UnifiedRepertoireLibraryPage() {
             />
           </div>
 
-          {/* View Song Suggestions — available to all members */}
+          {/* Browse Song Suggestions — available to all members */}
           <Link
             href="/admin/suggestions?category=tune_request"
-            className="bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-4 py-2 rounded-xl text-xs flex items-center justify-center gap-1.5 transition border border-slate-700 hover:border-slate-600 shrink-0"
+            className="bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-3.5 py-2 rounded-xl text-xs flex items-center justify-center gap-1.5 transition border border-slate-700 hover:border-slate-600 shrink-0"
             title="Browse tune requests and vote on song suggestions"
           >
-            <Lightbulb className="w-4 h-4 text-yellow-400" /> Song Suggestions
+            <Lightbulb className="w-4 h-4 text-yellow-400" /> View Suggestions
           </Link>
 
-          {/* Add New Song — points to Suggestion Triage and Voting with submit form active */}
+          {/* Suggest a Song — submits to Suggestion Triage & Voting */}
           <Link
             href="/admin/suggestions?category=tune_request&action=new"
-            className="bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs flex items-center justify-center gap-1.5 transition shadow shrink-0"
-            title="Submit a new song suggestion for catalog triage & voting"
+            className={`font-bold px-3.5 py-2 rounded-xl text-xs flex items-center justify-center gap-1.5 transition shrink-0 ${
+              canManage
+                ? "bg-slate-900 hover:bg-slate-800 text-yellow-400 border border-yellow-400/40 hover:border-yellow-400/70"
+                : "bg-yellow-400 hover:bg-yellow-300 text-slate-950 shadow"
+            }`}
+            title="Pitch a new song suggestion for leadership triage & member voting"
           >
-            <Plus className="w-4 h-4" /> Add New Song
+            <Lightbulb className="w-4 h-4" /> Suggest a Song
           </Link>
+
+          {/* Add New Song — directly adds to the official catalog (Catalog Manager / Admin only) */}
+          {canManage && (
+            <button
+              type="button"
+              onClick={handleOpenCreateModal}
+              className="bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs flex items-center justify-center gap-1.5 transition shadow shrink-0 cursor-pointer"
+              title="Directly add a new song and chart details to the official catalog"
+            >
+              <Plus className="w-4 h-4" /> Add New Song
+            </button>
+          )}
         </div>
 
       </div>
@@ -1045,15 +1062,22 @@ export default function UnifiedRepertoireLibraryPage() {
       {isEditorOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h2 className="text-base font-bold text-white flex items-center gap-2">
-                <Music2 className="w-5 h-5 text-yellow-400" />
-                {editingTune ? `Edit Song: ${editingTune.title}` : "Add New Song to Catalog"}
-              </h2>
+            <div className="flex items-start justify-between border-b border-slate-800 pb-3 gap-3">
+              <div>
+                <h2 className="text-base font-bold text-white flex items-center gap-2">
+                  <Music2 className="w-5 h-5 text-yellow-400" />
+                  {editingTune ? `Edit Song: ${editingTune.title}` : "Add New Song to Catalog"}
+                </h2>
+                <p className="text-[11px] text-slate-400 mt-1">
+                  {editingTune
+                    ? "Update official catalog metadata, chart links, and rehearsal notes."
+                    : "Adds directly to the official Song Catalog (bypassing the suggestion & voting queue)."}
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => setIsEditorOpen(false)}
-                className="text-slate-400 hover:text-white"
+                className="text-slate-400 hover:text-white cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
