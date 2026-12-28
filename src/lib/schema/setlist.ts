@@ -28,14 +28,49 @@ export const SetlistCategoryEnum = z.enum([
   "concert",
   "custom",
 ]);
-export type SetlistCategory = z.infer<typeof SetlistCategoryEnum>;
+export type SetlistCategory = string;
+
+export const SetlistCategoryConfigSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  color: z.string().default("bg-slate-500/20 text-slate-300 border-slate-500/30"),
+});
+
+export type SetlistCategoryConfig = z.infer<typeof SetlistCategoryConfigSchema>;
+
+export const SETLIST_CATEGORY_COLOR_OPTIONS = [
+  { id: "amber", label: "Amber", className: "bg-amber-500/20 text-amber-300 border-amber-500/30" },
+  { id: "sky", label: "Sky Blue", className: "bg-sky-500/20 text-sky-300 border-sky-500/30" },
+  { id: "emerald", label: "Emerald", className: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30" },
+  { id: "purple", label: "Purple", className: "bg-purple-500/20 text-purple-300 border-purple-500/30" },
+  { id: "rose", label: "Rose", className: "bg-rose-500/20 text-rose-300 border-rose-500/30" },
+  { id: "yellow", label: "Yellow", className: "bg-yellow-500/20 text-yellow-300 border-yellow-500/30" },
+  { id: "slate", label: "Slate", className: "bg-slate-500/20 text-slate-300 border-slate-500/30" },
+] as const;
+
+export const DEFAULT_SETLIST_CATEGORIES: SetlistCategoryConfig[] = [
+  { id: "parade", label: "Parade & Marching", color: "bg-amber-500/20 text-amber-300 border-amber-500/30" },
+  { id: "festival", label: "Festival Stage", color: "bg-sky-500/20 text-sky-300 border-sky-500/30" },
+  { id: "street_revelry", label: "Street Revelry", color: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30" },
+  { id: "ceremony", label: "Ceremonial / Fanfare", color: "bg-purple-500/20 text-purple-300 border-purple-500/30" },
+  { id: "concert", label: "Concert Showcase", color: "bg-rose-500/20 text-rose-300 border-rose-500/30" },
+  { id: "custom", label: "Custom Lineup", color: "bg-slate-500/20 text-slate-300 border-slate-500/30" },
+];
+
+export const SetlistSettingsSchema = z.object({
+  categories: z.array(SetlistCategoryConfigSchema).default(() => [...DEFAULT_SETLIST_CATEGORIES]),
+  updatedAt: z.string().default(() => new Date().toISOString()),
+  updatedByUid: z.string().default(""),
+});
+
+export type SetlistSettings = z.infer<typeof SetlistSettingsSchema>;
 
 export const SetlistSchema = z.object({
   id: z.string(),
   name: z.string().default("Untitled Setlist"),
   title: z.string().default(""), // backward-compat with title
   description: z.string().default(""),
-  category: SetlistCategoryEnum.default("parade"),
+  category: z.string().default("parade"),
   tunes: z.array(SetlistTuneItemSchema).default([]),
   items: z.array(SetlistTuneItemSchema).default([]), // backward-compat with items
   targetDurationMinutes: z.number().default(45),

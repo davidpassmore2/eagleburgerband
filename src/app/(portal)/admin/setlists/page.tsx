@@ -12,16 +12,21 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { useAuth } from "@/lib/context/AuthContext";
-import { canManageSetlists } from "@/lib/auth/permissions";
+import { canManageSetlists, isAdmin } from "@/lib/auth/permissions";
 import { User } from "@/lib/schema/user";
 import { 
   Setlist, 
   SetlistSchema, 
-  SetlistCategory, 
+  SetlistCategory,
+  SetlistCategoryConfig,
+  SetlistSettingsSchema,
+  DEFAULT_SETLIST_CATEGORIES,
+  SETLIST_CATEGORY_COLOR_OPTIONS,
   SetlistTuneItem,
   isReusableSetlistTemplate,
   isDuplicateSetlistTitle
 } from "@/lib/schema/setlist";
+import { TaxonomySettingsSchema, normalizeTagList } from "@/lib/schema/taxonomy";
 import { toast } from "@/lib/context/ToastContext";
 import UnsavedChangesBar from "@/components/portal/UnsavedChangesBar";
 import PortalBreadcrumb from "@/components/portal/PortalBreadcrumb";
@@ -46,7 +51,9 @@ import {
   Layers,
   Clock,
   X,
-  SlidersHorizontal
+  SlidersHorizontal,
+  Tags,
+  Edit3,
 } from "lucide-react";
 
 interface SongItem {
@@ -68,14 +75,7 @@ interface GigSummary {
   setlistId?: string;
 }
 
-const CATEGORY_LABELS: Record<SetlistCategory, { label: string; color: string }> = {
-  parade: { label: "Parade & Marching", color: "bg-amber-500/20 text-amber-300 border-amber-500/30" },
-  festival: { label: "Festival Stage", color: "bg-sky-500/20 text-sky-300 border-sky-500/30" },
-  street_revelry: { label: "Street Revelry", color: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30" },
-  ceremony: { label: "Ceremonial / Fanfare", color: "bg-purple-500/20 text-purple-300 border-purple-500/30" },
-  concert: { label: "Concert Showcase", color: "bg-rose-500/20 text-rose-300 border-rose-500/30" },
-  custom: { label: "Custom Lineup", color: "bg-slate-500/20 text-slate-300 border-slate-500/30" },
-};
+const DEFAULT_COLOR_CLASS = "bg-slate-500/20 text-slate-300 border-slate-500/30";
 
 function generateUniqueId(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
@@ -96,13 +96,26 @@ export default function SetlistStudioPage() {
   const [saving, setSaving] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
 
+  // Dynamic Setlist Categories & Global Taxonomy Tags
+  const [setlistCategories, setSetlistCategories] = useState<SetlistCategoryConfig[]>(() => [
+    ...DEFAULT_SETLIST_CATEGORIES,
+  ]);
+  const [managedTags, setManagedTags] = useState<string[]>([]);
+  const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+  const [categoryDrafts, setCategoryDrafts] = useState<SetlistCategoryConfig[]>([]);
+  const [newCategoryLabel, setNewCategoryLabel] = useState("");
+  const [newCategoryColor, setNewCategoryColor] = useState<string>(SETLIST_CATEGORY_COLOR_OPTIONS[0].className);
+  const [savingCategories, setSavingCategories] = useState(false);
+
   // Search & Filter
   const [searchLibraryQuery, setSearchLibraryQuery] = useState("");
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>("all");
+  const [selectedTagFilter, setSelectedTagFilter] = useState<string>("all");
   const [searchCatalogQuery, setSearchCatalogQuery] = useState("");
 
   // Editor Modal State for Reusable Setlists
   const [editingSetlist, setEditingSetlist] = useState<Partial<Setlist> | null>(null);
+  const [editingTagsInput, setEditingTagsInput] = useState("");
   const [isEditorOpen, setIsEditorOpen] = useState(false);
 
   // Assign to Gig Modal State
@@ -226,10 +239,42 @@ export default function SetlistStudioPage() {
       }
     );
 
+    const unsubSetlistSettings = onSnapshot(
+      doc(db, "system_config", "setlist_settings"),
+      (snap) => {
+        if (snap.exists()) {
+          const parsed = SetlistSettingsSchema.safeParse(snap.data());
+          if (parsed.success && parsed.data.categories.length > 0) {
+            setSetlistCategories(parsed.data.categories);
+          }
+        } else {
+          setSetlistCategories([...DEFAULT_SETLIST_CATEGORIES]);
+        }
+      },
+      (err) => console.warn("Setlist settings listener notice:", err)
+    );
+
+    const unsubTaxonomy = onSnapshot(
+      doc(db, "system_config", "taxonomy_settings"),
+      (snap) => {
+        if (snap.exists()) {
+          const parsed = TaxonomySettingsSchema.safeParse(snap.data());
+          if (parsed.success) {
+            setManagedTags(normalizeTagList(parsed.data.managedTags));
+          }
+        } else {
+          setManagedTags([]);
+        }
+      },
+      (err) => console.warn("Taxonomy settings listener notice:", err)
+    );
+
     return () => {
       unsubGigs();
       unsubSongs();
       unsubSetlists();
+      unsubSetlistSettings();
+      unsubTaxonomy();
     };
   }, [authLoading, selectedGigId]);
 
@@ -257,7 +302,22 @@ export default function SetlistStudioPage() {
   }, [selectedGigId]);
 
   const userProfile = profile as unknown as User;
+  const userIsAdmin = Boolean(userProfile && isAdmin(userProfile));
   const hasAccess = Boolean(userProfile && canManageSetlists(userProfile));
+
+  const categoryMap = useMemo(() => {
+    const map = new Map<string, SetlistCategoryConfig>();
+    setlistCategories.forEach((cat) => map.set(cat.id, cat));
+    return map;
+  }, [setlistCategories]);
+
+  const availableSetlistTags = useMemo(() => {
+    const tags: string[] = [...managedTags];
+    savedSetlists.forEach((s) => {
+      (s.tags || []).forEach((t) => tags.push(t));
+    });
+    return normalizeTagList(tags).sort((a, b) => a.localeCompare(b));
+  }, [managedTags, savedSetlists]);
 
   // Metrics for saved setlists
   const metrics = useMemo(() => {
@@ -279,17 +339,22 @@ export default function SetlistStudioPage() {
 
   // Filtered reusable setlists
   const filteredSetlists = useMemo(() => {
+    const q = searchLibraryQuery.toLowerCase();
     return savedSetlists.filter((s) => {
-      const matchesSearch = 
-        s.name.toLowerCase().includes(searchLibraryQuery.toLowerCase()) ||
-        s.description.toLowerCase().includes(searchLibraryQuery.toLowerCase()) ||
-        (s.tags || []).some((t) => t.toLowerCase().includes(searchLibraryQuery.toLowerCase())) ||
-        (s.tunes || []).some((t) => t.title.toLowerCase().includes(searchLibraryQuery.toLowerCase()));
+      const matchesSearch =
+        !q ||
+        s.name.toLowerCase().includes(q) ||
+        s.description.toLowerCase().includes(q) ||
+        (s.tags || []).some((t) => t.toLowerCase().includes(q)) ||
+        (s.tunes || []).some((t) => t.title.toLowerCase().includes(q));
 
       const matchesCategory = selectedCategoryFilter === "all" || s.category === selectedCategoryFilter;
-      return matchesSearch && matchesCategory;
+      const matchesTag =
+        selectedTagFilter === "all" ||
+        (s.tags || []).some((t) => t.toLowerCase() === selectedTagFilter.toLowerCase());
+      return matchesSearch && matchesCategory && matchesTag;
     });
-  }, [savedSetlists, searchLibraryQuery, selectedCategoryFilter]);
+  }, [savedSetlists, searchLibraryQuery, selectedCategoryFilter, selectedTagFilter]);
 
   if (authLoading || loading) {
     return (
@@ -315,7 +380,7 @@ export default function SetlistStudioPage() {
       id: generateUniqueId("setlist"),
       name: "New Setlist",
       description: "",
-      category: "parade",
+      category: setlistCategories[0]?.id || "parade",
       targetDurationMinutes: 45,
       tags: [],
       tunes: [],
@@ -323,6 +388,7 @@ export default function SetlistStudioPage() {
       usageCount: 0,
       assignedGigIds: [],
     });
+    setEditingTagsInput("");
     setSearchCatalogQuery("");
     setIsEditorOpen(true);
   };
@@ -330,8 +396,58 @@ export default function SetlistStudioPage() {
   // Handle open editor for existing setlist
   const handleOpenEditSetlist = (setlist: Setlist) => {
     setEditingSetlist({ ...setlist });
+    setEditingTagsInput((setlist.tags || []).join(", "));
     setSearchCatalogQuery("");
     setIsEditorOpen(true);
+  };
+
+  // Handle open Setlist Categories Manager (Admins only)
+  const handleOpenCategoryManager = () => {
+    setCategoryDrafts(setlistCategories.map((c) => ({ ...c })));
+    setNewCategoryLabel("");
+    setNewCategoryColor(SETLIST_CATEGORY_COLOR_OPTIONS[0].className);
+    setIsCategoryModalOpen(true);
+  };
+
+  const handleAddCategoryDraft = () => {
+    const label = newCategoryLabel.trim();
+    if (!label) return;
+    const slug = label
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_|_$/g, "") || `cat_${Date.now().toString(36)}`;
+    if (categoryDrafts.some((c) => c.id === slug || c.label.toLowerCase() === label.toLowerCase())) {
+      toast.error(`Category "${label}" already exists.`);
+      return;
+    }
+    setCategoryDrafts([...categoryDrafts, { id: slug, label, color: newCategoryColor }]);
+    setNewCategoryLabel("");
+  };
+
+  const handleSaveCategories = async () => {
+    const cleaned = categoryDrafts
+      .map((c) => ({ ...c, label: c.label.trim() }))
+      .filter((c) => c.label.length > 0);
+    if (cleaned.length === 0) {
+      toast.error("At least one setlist category is required.");
+      return;
+    }
+    setSavingCategories(true);
+    try {
+      const payload = SetlistSettingsSchema.parse({
+        categories: cleaned,
+        updatedAt: new Date().toISOString(),
+        updatedByUid: profile?.uid || "",
+      });
+      await setDoc(doc(db, "system_config", "setlist_settings"), payload, { merge: true });
+      setIsCategoryModalOpen(false);
+      showToast("Setlist categories updated.");
+    } catch (err) {
+      console.error("Failed to save setlist categories:", err);
+      toast.error("Failed to save setlist categories.");
+    } finally {
+      setSavingCategories(false);
+    }
   };
 
   // Handle duplicate setlist
@@ -392,11 +508,13 @@ export default function SetlistStudioPage() {
     setSaving(true);
     try {
       const setlistId = editingSetlist.id || generateUniqueId("setlist");
+      const parsedTags = normalizeTagList(editingTagsInput.split(","));
       const payload: Partial<Setlist> = {
         ...editingSetlist,
         id: setlistId,
         name: trimmedTitle,
         title: trimmedTitle,
+        tags: parsedTags,
         isTemplate: true,
         createdByUid: editingSetlist.createdByUid || profile?.uid || "",
         createdByName: editingSetlist.createdByName || profile?.displayName || "Setlist Manager",
@@ -758,12 +876,12 @@ export default function SetlistStudioPage() {
               />
             </div>
 
-            {/* Category Filter Pills */}
+            {/* Category Filter Pills & Tag Filter */}
             <div className="flex items-center gap-1.5 flex-wrap w-full md:w-auto">
               <button
                 type="button"
                 onClick={() => setSelectedCategoryFilter("all")}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
                   selectedCategoryFilter === "all"
                     ? "bg-yellow-400 text-slate-950"
                     : "text-slate-400 hover:text-white bg-slate-800/50"
@@ -771,20 +889,52 @@ export default function SetlistStudioPage() {
               >
                 All Categories
               </button>
-              {(Object.keys(CATEGORY_LABELS) as SetlistCategory[]).map((cat) => (
+              {setlistCategories.map((cat) => (
                 <button
-                  key={cat}
+                  key={cat.id}
                   type="button"
-                  onClick={() => setSelectedCategoryFilter(cat)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${
-                    selectedCategoryFilter === cat
+                  onClick={() => setSelectedCategoryFilter(cat.id)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                    selectedCategoryFilter === cat.id
                       ? "bg-yellow-400 text-slate-950"
                       : "text-slate-400 hover:text-white bg-slate-800/50"
                   }`}
                 >
-                  {CATEGORY_LABELS[cat].label}
+                  {cat.label}
                 </button>
               ))}
+
+              {availableSetlistTags.length > 0 && (
+                <div className="flex items-center gap-1.5 pl-2 ml-1 border-l border-slate-800">
+                  <Tags className="w-3.5 h-3.5 text-slate-400" />
+                  <select
+                    aria-label="Filter setlists by tag"
+                    value={selectedTagFilter}
+                    onChange={(e) => setSelectedTagFilter(e.target.value)}
+                    style={{ backgroundColor: "var(--ebb-surface-muted)", borderColor: "var(--ebb-border)" }}
+                    className="border rounded-lg px-2 py-1 text-[11px] font-bold text-slate-200 focus:outline-none focus:border-yellow-400 cursor-pointer"
+                  >
+                    <option value="all">All Tags</option>
+                    {availableSetlistTags.map((tag) => (
+                      <option key={tag} value={tag}>
+                        #{tag}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {userIsAdmin && (
+                <button
+                  type="button"
+                  onClick={handleOpenCategoryManager}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-yellow-400 bg-yellow-400/10 hover:bg-yellow-400/20 border border-yellow-400/30 transition cursor-pointer ml-1"
+                  title="Add, rename, or remove setlist categories"
+                >
+                  <Edit3 className="w-3 h-3" />
+                  <span>Edit Categories</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -811,7 +961,11 @@ export default function SetlistStudioPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {filteredSetlists.map((setlist) => {
                 const tunes = setlist.tunes || [];
-                const catMeta = CATEGORY_LABELS[setlist.category] || CATEGORY_LABELS.parade;
+                const catMeta = categoryMap.get(setlist.category) || {
+                  id: setlist.category || "custom",
+                  label: setlist.category || "Uncategorized",
+                  color: DEFAULT_COLOR_CLASS,
+                };
                 const isFrequent = (setlist.usageCount || 0) >= 2;
 
                 return (
@@ -856,6 +1010,19 @@ export default function SetlistStudioPage() {
                         <p className="text-xs text-slate-400 line-clamp-2">
                           {setlist.description}
                         </p>
+                      )}
+
+                      {setlist.tags && setlist.tags.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {setlist.tags.map((tag, idx) => (
+                            <span
+                              key={`${tag}-${idx}`}
+                              className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-950 text-slate-300 border border-slate-800"
+                            >
+                              #{tag}
+                            </span>
+                          ))}
+                        </div>
                       )}
 
                       {/* Tune Sequence Chips Preview */}
@@ -1292,14 +1459,14 @@ export default function SetlistStudioPage() {
                       Category
                     </label>
                     <select
-                      value={editingSetlist.category || "parade"}
+                      value={editingSetlist.category || setlistCategories[0]?.id || "parade"}
                       onChange={(e) => setEditingSetlist({ ...editingSetlist, category: e.target.value as SetlistCategory })}
                       style={{ backgroundColor: "var(--ebb-surface-muted)", borderColor: "var(--ebb-border)" }}
                       className="w-full border rounded-xl px-3 py-1.5 text-xs text-white font-semibold focus:outline-none"
                     >
-                      {(Object.keys(CATEGORY_LABELS) as SetlistCategory[]).map((cat) => (
-                        <option key={cat} value={cat}>
-                          {CATEGORY_LABELS[cat].label}
+                      {setlistCategories.map((cat) => (
+                        <option key={cat.id} value={cat.id}>
+                          {cat.label}
                         </option>
                       ))}
                     </select>
@@ -1333,6 +1500,63 @@ export default function SetlistStudioPage() {
                       className="w-full border rounded-xl px-3 py-1.5 text-xs text-white font-mono focus:outline-none"
                     />
                   </div>
+                </div>
+
+                {/* Setlist Tags Input */}
+                <div className="space-y-1.5 shrink-0">
+                  <div className="flex items-center justify-between">
+                    <label className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-bold flex items-center gap-1">
+                      <Tags className="w-3 h-3 text-yellow-400" />
+                      <span>Tags (comma-separated)</span>
+                    </label>
+                    {userIsAdmin && (
+                      <Link
+                        href="/admin/taxonomy"
+                        className="text-[10px] font-bold text-yellow-400 hover:underline"
+                      >
+                        Manage Global Tags &rarr;
+                      </Link>
+                    )}
+                  </div>
+                  <input
+                    type="text"
+                    value={editingTagsInput}
+                    onChange={(e) => setEditingTagsInput(e.target.value)}
+                    placeholder="High Energy, Outdoor, Holiday, Short Set..."
+                    style={{ backgroundColor: "var(--ebb-surface-muted)", borderColor: "var(--ebb-border)" }}
+                    className="w-full border rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-yellow-400"
+                  />
+                  {managedTags.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1">
+                      <span className="text-[10px] text-slate-500 mr-1">Quick add:</span>
+                      {managedTags.slice(0, 12).map((tag) => {
+                        const currentList = normalizeTagList(editingTagsInput.split(","));
+                        const isActive = currentList.some((t) => t.toLowerCase() === tag.toLowerCase());
+                        return (
+                          <button
+                            key={tag}
+                            type="button"
+                            onClick={() => {
+                              if (isActive) {
+                                setEditingTagsInput(
+                                  currentList.filter((t) => t.toLowerCase() !== tag.toLowerCase()).join(", ")
+                                );
+                              } else {
+                                setEditingTagsInput([...currentList, tag].join(", "));
+                              }
+                            }}
+                            className={`text-[10px] font-mono px-1.5 py-0.5 rounded border transition cursor-pointer ${
+                              isActive
+                                ? "bg-yellow-400/20 text-yellow-300 border-yellow-400/40 font-bold"
+                                : "bg-slate-950 text-slate-400 border-slate-800 hover:text-white"
+                            }`}
+                          >
+                            #{tag}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
 
                 {/* Tunes Sequence Header */}
@@ -1555,6 +1779,144 @@ export default function SetlistStudioPage() {
               >
                 {isAssigning ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
                 <span>Assign Setlist</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 3: MANAGE SETLIST CATEGORIES (ADMIN ONLY) */}
+      {isCategoryModalOpen && userIsAdmin && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div
+            style={{ backgroundColor: "var(--ebb-surface)", borderColor: "var(--ebb-border)" }}
+            className="border rounded-3xl w-full max-w-xl p-6 space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto"
+          >
+            <div className="flex items-start justify-between border-b border-slate-800 pb-3">
+              <div>
+                <h2 className="text-base font-black text-white flex items-center gap-2">
+                  <Edit3 className="w-4 h-4 text-yellow-400" />
+                  Manage Setlist Categories
+                </h2>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Add, rename, recolor, or remove categories available in the Setlist Studio.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsCategoryModalOpen(false)}
+                className="text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Existing Category Rows */}
+            <div className="space-y-2.5">
+              {categoryDrafts.map((cat, idx) => (
+                <div
+                  key={cat.id}
+                  className="bg-slate-950/70 border border-slate-800 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center gap-2.5"
+                >
+                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 w-fit ${cat.color}`}>
+                    Preview
+                  </span>
+                  <input
+                    type="text"
+                    value={cat.label}
+                    onChange={(e) => {
+                      const next = [...categoryDrafts];
+                      next[idx] = { ...next[idx], label: e.target.value };
+                      setCategoryDrafts(next);
+                    }}
+                    className="flex-1 bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-yellow-400"
+                  />
+                  <select
+                    aria-label={`Color for ${cat.label}`}
+                    value={cat.color}
+                    onChange={(e) => {
+                      const next = [...categoryDrafts];
+                      next[idx] = { ...next[idx], color: e.target.value };
+                      setCategoryDrafts(next);
+                    }}
+                    className="bg-slate-900 border border-slate-800 rounded-lg px-2 py-1.5 text-[11px] text-slate-200 focus:outline-none focus:border-yellow-400"
+                  >
+                    {SETLIST_CATEGORY_COLOR_OPTIONS.map((opt) => (
+                      <option key={opt.id} value={opt.className}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (categoryDrafts.length <= 1) {
+                        toast.error("You must keep at least one setlist category.");
+                        return;
+                      }
+                      setCategoryDrafts(categoryDrafts.filter((_, i) => i !== idx));
+                    }}
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer shrink-0"
+                    title="Remove category"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            {/* Add New Category */}
+            <div className="pt-3 border-t border-slate-800 space-y-2">
+              <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400 font-bold">
+                Add New Category
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  value={newCategoryLabel}
+                  onChange={(e) => setNewCategoryLabel(e.target.value)}
+                  placeholder="e.g. Second Line, Holiday Parade..."
+                  className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-yellow-400"
+                />
+                <select
+                  aria-label="New category color"
+                  value={newCategoryColor}
+                  onChange={(e) => setNewCategoryColor(e.target.value)}
+                  className="bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-yellow-400"
+                >
+                  {SETLIST_CATEGORY_COLOR_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.className}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={handleAddCategoryDraft}
+                  className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-yellow-400 border border-slate-700 font-bold text-xs flex items-center justify-center gap-1 transition cursor-pointer shrink-0"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Add
+                </button>
+              </div>
+            </div>
+
+            {/* Save / Cancel */}
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-800">
+              <button
+                type="button"
+                onClick={() => setIsCategoryModalOpen(false)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white bg-slate-800 hover:bg-slate-700 transition cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={savingCategories}
+                onClick={handleSaveCategories}
+                className="bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs flex items-center gap-1.5 transition shadow disabled:opacity-50 cursor-pointer"
+              >
+                {savingCategories ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                <span>Save Categories</span>
               </button>
             </div>
           </div>

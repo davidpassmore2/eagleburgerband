@@ -39,6 +39,7 @@ import {
   SlidersHorizontal,
   KeyRound,
   Lock,
+  Tags,
 } from "lucide-react";
 import { Role } from "@/lib/auth/permissions";
 
@@ -375,6 +376,14 @@ export const WORKSPACE_TOOLS: WorkspaceTool[] = [
     title: "Portal Usage Metrics",
     href: "/admin/analytics/usage",
     icon: Activity,
+    requiredRoles: ["admin"],
+    category: "Business & Admin",
+  },
+  {
+    id: "taxonomy",
+    title: "Taxonomy & Tag Manager",
+    href: "/admin/taxonomy",
+    icon: Tags,
     requiredRoles: ["admin"],
     category: "Business & Admin",
   },
