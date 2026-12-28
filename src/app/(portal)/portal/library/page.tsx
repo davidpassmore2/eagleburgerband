@@ -48,6 +48,7 @@ import {
   Wrench,
   CircleDot,
   BookmarkCheck,
+  ExternalLink,
 } from "lucide-react";
 import Link from "next/link";
 import TuneCommentsModal from "@/components/portal/TuneCommentsModal";
@@ -141,6 +142,7 @@ export interface UnifiedTune {
   status: TuneStatus;
   lifecycleStatus?: string;
   driveLink?: string;
+  parentChartFolderUrl?: string;
   audioSampleUrl?: string;
   audioReferenceUrl?: string;
   chartContactUid?: string;
@@ -199,6 +201,7 @@ export default function UnifiedRepertoireLibraryPage() {
   const [formMeter, setFormMeter] = useState("4/4");
   const [formCategory, setFormCategory] = useState<TuneCategory>("a_list");
   const [formDriveLink, setFormDriveLink] = useState("");
+  const [formParentChartFolderUrl, setFormParentChartFolderUrl] = useState("");
   const [formAudioSampleUrl, setFormAudioSampleUrl] = useState("");
   const [formChartContactUid, setFormChartContactUid] = useState("");
   const [formTags, setFormTags] = useState("");
@@ -234,6 +237,7 @@ export default function UnifiedRepertoireLibraryPage() {
             status: (raw.status as TuneStatus) || "active",
             lifecycleStatus: raw.lifecycleStatus || "active_rotation",
             driveLink: raw.driveLink || "",
+            parentChartFolderUrl: raw.parentChartFolderUrl || "",
             audioSampleUrl: raw.audioSampleUrl || raw.audioReferenceUrl || "",
             audioReferenceUrl: raw.audioReferenceUrl || raw.audioSampleUrl || "",
             chartContactUid: raw.chartContactUid || "",
@@ -441,6 +445,7 @@ export default function UnifiedRepertoireLibraryPage() {
     setFormMeter("4/4");
     setFormCategory("a_list");
     setFormDriveLink("");
+    setFormParentChartFolderUrl("");
     setFormAudioSampleUrl("");
     setFormChartContactUid("");
     setFormTags("Street Beat, Parade");
@@ -459,6 +464,7 @@ export default function UnifiedRepertoireLibraryPage() {
     setFormMeter(tune.meter || tune.timeSignature || "4/4");
     setFormCategory(tune.category || normalizeTuneCategory(undefined, tune.status, tune.lifecycleStatus));
     setFormDriveLink(tune.driveLink || "");
+    setFormParentChartFolderUrl(tune.parentChartFolderUrl || "");
     setFormAudioSampleUrl(tune.audioSampleUrl || tune.audioReferenceUrl || "");
     setFormChartContactUid(tune.chartContactUid || "");
     setFormTags((tune.tags || []).join(", "));
@@ -514,6 +520,7 @@ export default function UnifiedRepertoireLibraryPage() {
         status: legacyStatus,
         lifecycleStatus: legacyLifecycle,
         driveLink: formDriveLink.trim(),
+        parentChartFolderUrl: formParentChartFolderUrl.trim(),
         audioSampleUrl: formAudioSampleUrl.trim(),
         audioReferenceUrl: formAudioSampleUrl.trim(),
         chartContactUid: formChartContactUid,
@@ -856,9 +863,12 @@ export default function UnifiedRepertoireLibraryPage() {
                               </div>
 
                               <div className="flex items-baseline gap-2 flex-wrap min-w-0">
-                                <h3 className="text-sm sm:text-base font-extrabold text-white group-hover:text-yellow-400 transition truncate">
+                                <Link
+                                  href={`/portal/library/${tune.id}`}
+                                  className="text-sm sm:text-base font-extrabold text-white group-hover:text-yellow-400 hover:underline transition truncate"
+                                >
                                   {tune.title}
-                                </h3>
+                                </Link>
                                 {tune.artist && (
                                   <span className="text-xs text-slate-400 truncate">
                                     by <strong className="text-slate-300 font-medium">{tune.artist}</strong>
@@ -1011,15 +1021,23 @@ export default function UnifiedRepertoireLibraryPage() {
                               </button>
                             )}
 
-                            <button
-                              type="button"
-                              onClick={() => setSelectedTuneForComments(tune)}
+                            <Link
+                              href={`/portal/library/${tune.id}#comments`}
                               className="px-2.5 py-1.5 rounded-lg bg-slate-950 text-slate-300 hover:text-yellow-400 border border-slate-800 hover:border-yellow-400/40 transition flex items-center gap-1.5 text-xs font-semibold"
-                              title="View & Add Rehearsal Discussion"
+                              title="Open song page & rehearsal discussion"
                             >
                               <MessageSquare className="w-3.5 h-3.5 text-yellow-400" />
                               <span>Comments</span>
-                            </button>
+                            </Link>
+
+                            <Link
+                              href={`/portal/library/${tune.id}`}
+                              className="px-2.5 py-1.5 rounded-lg bg-slate-950 text-slate-200 hover:text-yellow-400 border border-slate-800 hover:border-yellow-400/40 transition flex items-center gap-1.5 text-xs font-semibold"
+                              title="Open dedicated song page (charts, Drive folder & discussion)"
+                            >
+                              <span>Song Page</span>
+                              <ExternalLink className="w-3.5 h-3.5" />
+                            </Link>
 
                             {tune.driveLink && (
                               <button
@@ -1254,6 +1272,17 @@ export default function UnifiedRepertoireLibraryPage() {
               </div>
 
               <div className="space-y-3">
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-300 block mb-1">Parent Chart Folder URL (Google Drive)</label>
+                  <input
+                    type="url"
+                    placeholder="https://drive.google.com/drive/folders/..."
+                    value={formParentChartFolderUrl}
+                    onChange={(e) => setFormParentChartFolderUrl(e.target.value)}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-yellow-400"
+                  />
+                </div>
+
                 <div>
                   <label className="text-[11px] font-semibold text-slate-300 block mb-1">Google Drive Sheet Music URL</label>
                   <input

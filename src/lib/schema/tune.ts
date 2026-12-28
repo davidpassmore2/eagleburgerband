@@ -154,6 +154,7 @@ export const TuneSchema = z.object({
   category: TuneCategoryEnum.default("a_list"),
   notes: z.string().default(""),
   driveLink: z.string().default(""),
+  parentChartFolderUrl: z.string().default(""),
   audioSampleUrl: z.string().default(""),
   audioReferenceUrl: z.string().default(""),
   chartContactUid: z.string().default(""),
