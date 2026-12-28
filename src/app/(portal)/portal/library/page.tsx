@@ -17,15 +17,21 @@ import { db } from "@/lib/firebase/client";
 import { useAuth } from "@/lib/context/AuthContext";
 import { canManageCatalog, isAdmin } from "@/lib/auth/permissions";
 import { buildRepertoireAnalytics, normalizeSongTitle, TuneStat, GigData } from "@/lib/repertoire/analytics";
-import { TuneStatus } from "@/lib/schema/tune";
+import {
+  TuneStatus,
+  TuneCategory,
+  TUNE_CATEGORIES,
+  TUNE_CATEGORY_MAP,
+  normalizeTuneCategory,
+  getLegacyStatusForCategory,
+  calculateTuneScore,
+} from "@/lib/schema/tune";
 import { 
   Music2, 
   Search, 
   Flame, 
   Archive, 
-  RotateCcw, 
   Sparkles, 
-  BookOpen, 
   MessageSquare,
   Plus,
   Trash2,
@@ -38,16 +44,86 @@ import {
   Loader2,
   SlidersHorizontal,
   Lightbulb,
-  Star
+  Star,
+  Wrench,
+  CircleDot,
+  BookmarkCheck,
 } from "lucide-react";
 import Link from "next/link";
 import TuneCommentsModal from "@/components/portal/TuneCommentsModal";
 import { dispatchPortalInteraction } from "@/lib/metrics/usageTracker";
 import StarRating from "@/components/portal/StarRating";
 import SheetMusicViewerModal from "@/components/portal/SheetMusicViewerModal";
-import { calculateTuneScore } from "@/lib/schema/tune";
 import { toast } from "@/lib/context/ToastContext";
 import PortalBreadcrumb from "@/components/portal/PortalBreadcrumb";
+
+const CATEGORY_STYLES: Record<
+  TuneCategory,
+  {
+    tabActive: string;
+    tabInactive: string;
+    badge: string;
+    banner: string;
+    heading: string;
+    countPill: string;
+  }
+> = {
+  a_list: {
+    tabActive: "bg-emerald-500 text-slate-950 border-emerald-400 font-black",
+    tabInactive: "bg-slate-900 text-emerald-400 border-slate-800 hover:border-emerald-500/40 hover:text-emerald-300",
+    badge: "text-emerald-300 bg-emerald-500/15 border-emerald-500/35",
+    banner: "bg-emerald-500/10 border-emerald-500/30",
+    heading: "text-emerald-300",
+    countPill: "bg-emerald-500/20 text-emerald-200 border-emerald-500/40",
+  },
+  b_list: {
+    tabActive: "bg-sky-400 text-slate-950 border-sky-300 font-black",
+    tabInactive: "bg-slate-900 text-sky-400 border-slate-800 hover:border-sky-400/40 hover:text-sky-300",
+    badge: "text-sky-300 bg-sky-500/15 border-sky-500/35",
+    banner: "bg-sky-500/10 border-sky-500/30",
+    heading: "text-sky-300",
+    countPill: "bg-sky-500/20 text-sky-200 border-sky-500/40",
+  },
+  in_development: {
+    tabActive: "bg-amber-400 text-slate-950 border-amber-300 font-black",
+    tabInactive: "bg-slate-900 text-amber-400 border-slate-800 hover:border-amber-400/40 hover:text-amber-300",
+    badge: "text-amber-300 bg-amber-500/15 border-amber-500/35",
+    banner: "bg-amber-500/10 border-amber-500/30",
+    heading: "text-amber-300",
+    countPill: "bg-amber-500/20 text-amber-200 border-amber-500/40",
+  },
+  on_the_bubble: {
+    tabActive: "bg-purple-500 text-white border-purple-400 font-black",
+    tabInactive: "bg-slate-900 text-purple-300 border-slate-800 hover:border-purple-400/40 hover:text-purple-200",
+    badge: "text-purple-300 bg-purple-500/15 border-purple-500/35",
+    banner: "bg-purple-500/10 border-purple-500/30",
+    heading: "text-purple-300",
+    countPill: "bg-purple-500/20 text-purple-200 border-purple-500/40",
+  },
+  junk_pile: {
+    tabActive: "bg-slate-700 text-white border-slate-500 font-black",
+    tabInactive: "bg-slate-900 text-slate-400 border-slate-800 hover:border-slate-600 hover:text-slate-200",
+    badge: "text-slate-300 bg-slate-800 border-slate-700",
+    banner: "bg-slate-900/90 border-slate-700/80",
+    heading: "text-slate-300",
+    countPill: "bg-slate-800 text-slate-300 border-slate-700",
+  },
+};
+
+function getCategoryIcon(category: TuneCategory, className = "w-3.5 h-3.5") {
+  switch (category) {
+    case "a_list":
+      return <Flame className={className} />;
+    case "b_list":
+      return <BookmarkCheck className={className} />;
+    case "in_development":
+      return <Wrench className={className} />;
+    case "on_the_bubble":
+      return <CircleDot className={className} />;
+    case "junk_pile":
+      return <Archive className={className} />;
+  }
+}
 
 export interface UnifiedTune {
   id: string;
@@ -61,6 +137,7 @@ export interface UnifiedTune {
   meter?: string;
   timeSignature?: string;
   durationSeconds?: number;
+  category: TuneCategory;
   status: TuneStatus;
   lifecycleStatus?: string;
   driveLink?: string;
@@ -98,7 +175,7 @@ export default function UnifiedRepertoireLibraryPage() {
 
   // Filters & Search
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "in_repertoire" | "in_rehearsal" | "review" | "frequent" | "vault" | "unplayed" | "archived">("all");
+  const [categoryFilter, setCategoryFilter] = useState<"all" | TuneCategory>("all");
   const [selectedTag, setSelectedTag] = useState<string>("all");
   const [sortBy, setSortBy] = useState<"title" | "rating" | "ratingCount" | "bpm" | "recent">("title");
 
@@ -120,7 +197,7 @@ export default function UnifiedRepertoireLibraryPage() {
   const [formKeySignature, setFormKeySignature] = useState("Bb Major");
   const [formTempoBpm, setFormTempoBpm] = useState(120);
   const [formMeter, setFormMeter] = useState("4/4");
-  const [formStatus, setFormStatus] = useState<TuneStatus>("active");
+  const [formCategory, setFormCategory] = useState<TuneCategory>("a_list");
   const [formDriveLink, setFormDriveLink] = useState("");
   const [formAudioSampleUrl, setFormAudioSampleUrl] = useState("");
   const [formChartContactUid, setFormChartContactUid] = useState("");
@@ -153,6 +230,7 @@ export default function UnifiedRepertoireLibraryPage() {
             meter: raw.meter || raw.timeSignature || "4/4",
             timeSignature: raw.timeSignature || raw.meter || "4/4",
             durationSeconds: raw.durationSeconds || 180,
+            category: normalizeTuneCategory(raw.category, raw.status, raw.lifecycleStatus),
             status: (raw.status as TuneStatus) || "active",
             lifecycleStatus: raw.lifecycleStatus || "active_rotation",
             driveLink: raw.driveLink || "",
@@ -361,7 +439,7 @@ export default function UnifiedRepertoireLibraryPage() {
     setFormKeySignature("Bb Major");
     setFormTempoBpm(120);
     setFormMeter("4/4");
-    setFormStatus("active");
+    setFormCategory("a_list");
     setFormDriveLink("");
     setFormAudioSampleUrl("");
     setFormChartContactUid("");
@@ -379,7 +457,7 @@ export default function UnifiedRepertoireLibraryPage() {
     setFormKeySignature(tune.keySignature || "Bb Major");
     setFormTempoBpm(tune.tempoBpm || 120);
     setFormMeter(tune.meter || tune.timeSignature || "4/4");
-    setFormStatus(tune.status || "active");
+    setFormCategory(tune.category || normalizeTuneCategory(undefined, tune.status, tune.lifecycleStatus));
     setFormDriveLink(tune.driveLink || "");
     setFormAudioSampleUrl(tune.audioSampleUrl || tune.audioReferenceUrl || "");
     setFormChartContactUid(tune.chartContactUid || "");
@@ -407,6 +485,17 @@ export default function UnifiedRepertoireLibraryPage() {
         .filter(Boolean);
 
       const tuneId = editingTune?.id || `song_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+      const legacyStatus = getLegacyStatusForCategory(formCategory);
+      const legacyLifecycle =
+        formCategory === "a_list"
+          ? "active_rotation"
+          : formCategory === "b_list"
+          ? "in_repertoire"
+          : formCategory === "in_development"
+          ? "in_rehearsal"
+          : formCategory === "on_the_bubble"
+          ? "concept"
+          : "archived";
 
       const payload = {
         id: tuneId,
@@ -421,8 +510,9 @@ export default function UnifiedRepertoireLibraryPage() {
         meter: formMeter.trim() || "4/4",
         timeSignature: formMeter.trim() || "4/4",
         durationSeconds: editingTune?.durationSeconds || 180,
-        status: formStatus,
-        lifecycleStatus: formStatus === "active" ? "active_rotation" : formStatus,
+        category: formCategory,
+        status: legacyStatus,
+        lifecycleStatus: legacyLifecycle,
         driveLink: formDriveLink.trim(),
         audioSampleUrl: formAudioSampleUrl.trim(),
         audioReferenceUrl: formAudioSampleUrl.trim(),
@@ -461,31 +551,41 @@ export default function UnifiedRepertoireLibraryPage() {
     }
   };
 
+  // Category Counts (strictly the 5 official categories)
+  const categoryCounts = useMemo(() => {
+    const counts: Record<TuneCategory, number> = {
+      a_list: 0,
+      b_list: 0,
+      in_development: 0,
+      on_the_bubble: 0,
+      junk_pile: 0,
+    };
+    tunes.forEach((t) => {
+      counts[t.category] = (counts[t.category] || 0) + 1;
+    });
+    return counts;
+  }, [tunes]);
+
   // Filtered Tunes List
   const filteredTunes = useMemo(() => {
+    const q = search.toLowerCase();
     const filtered = tunes.filter((t) => {
-      const norm = normalizeSongTitle(t.title);
-      const stat = analytics[norm];
-
       const matchesSearch =
-        t.title.toLowerCase().includes(search.toLowerCase()) ||
-        (t.artist && t.artist.toLowerCase().includes(search.toLowerCase())) ||
-        (t.arranger && t.arranger.toLowerCase().includes(search.toLowerCase())) ||
-        (t.notes && t.notes.toLowerCase().includes(search.toLowerCase())) ||
-        (t.tags && t.tags.some((tag) => tag.toLowerCase().includes(search.toLowerCase())));
+        !q ||
+        t.title.toLowerCase().includes(q) ||
+        (t.artist && t.artist.toLowerCase().includes(q)) ||
+        (t.arranger && t.arranger.toLowerCase().includes(q)) ||
+        (t.notes && t.notes.toLowerCase().includes(q)) ||
+        (t.tags && t.tags.some((tag) => tag.toLowerCase().includes(q)));
 
       if (!matchesSearch) return false;
 
-      // Status Filter
-      if (statusFilter === "active" && t.status !== "active") return false;
-      if (statusFilter === "in_repertoire" && t.status !== "in_repertoire") return false;
-      if (statusFilter === "in_rehearsal" && t.status !== "in_rehearsal" && t.status !== "review") return false;
-      if (statusFilter === "archived" && t.status !== "archived") return false;
-      if (statusFilter === "unplayed" && stat && stat.playCount > 0) return false;
-      if (statusFilter === "frequent" && stat?.statusCategory !== "frequent") return false;
-      if (statusFilter === "vault" && stat?.statusCategory !== "vault") return false;
+      // Official Category Filter
+      if (categoryFilter !== "all" && t.category !== categoryFilter) {
+        return false;
+      }
 
-      // Tag Filter
+      // Tag Filter (tags are not categories)
       if (selectedTag !== "all" && (!t.tags || !t.tags.includes(selectedTag))) {
         return false;
       }
@@ -512,7 +612,22 @@ export default function UnifiedRepertoireLibraryPage() {
       }
       return a.title.localeCompare(b.title);
     });
-  }, [tunes, search, statusFilter, selectedTag, analytics, sortBy]);
+  }, [tunes, search, categoryFilter, selectedTag, sortBy]);
+
+  // Grouped Tunes by Canonical Category (for top-prominence display)
+  const groupedTunes = useMemo(() => {
+    const categoriesToShow =
+      categoryFilter === "all"
+        ? TUNE_CATEGORIES
+        : TUNE_CATEGORIES.filter((c) => c.id === categoryFilter);
+
+    return categoriesToShow
+      .map((meta) => ({
+        meta,
+        items: filteredTunes.filter((t) => t.category === meta.id),
+      }))
+      .filter((group) => categoryFilter !== "all" || group.items.length > 0);
+  }, [filteredTunes, categoryFilter]);
 
   if (authLoading || loading) {
     return (
@@ -602,108 +717,60 @@ export default function UnifiedRepertoireLibraryPage() {
 
       </div>
 
-      {/* Filter Toolbar */}
+      {/* Filter Toolbar (Strictly the 5 Official Categories + Separate Tag Filter) */}
       <div className="space-y-2.5 bg-slate-950/60 border border-slate-800/80 rounded-2xl p-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* Status Tabs */}
+          {/* Official Song Category Tabs */}
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
-              onClick={() => setStatusFilter("all")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition border ${
-                statusFilter === "all"
-                  ? "bg-yellow-400 text-slate-950 border-yellow-400"
-                  : "bg-slate-900 text-slate-400 border-slate-800 hover:text-white"
+              onClick={() => setCategoryFilter("all")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition border cursor-pointer ${
+                categoryFilter === "all"
+                  ? "bg-yellow-400 text-slate-950 border-yellow-400 font-black"
+                  : "bg-slate-900 text-slate-300 border-slate-800 hover:text-white"
               }`}
             >
               All ({tunes.length})
             </button>
 
-            <button
-              type="button"
-              onClick={() => setStatusFilter("active")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition border ${
-                statusFilter === "active"
-                  ? "bg-emerald-500 text-slate-950 border-emerald-400 font-black"
-                  : "bg-slate-900 text-emerald-400 border-slate-800 hover:text-white"
-              }`}
-            >
-              Active Rotation ({tunes.filter((t) => t.status === "active").length})
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setStatusFilter("in_repertoire")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 border ${
-                statusFilter === "in_repertoire"
-                  ? "bg-sky-400 text-slate-950 border-sky-300 font-black"
-                  : "bg-slate-900 text-sky-400 border-slate-800 hover:text-white"
-              }`}
-            >
-              <BookOpen className="w-3.5 h-3.5" /> In Repertoire ({tunes.filter((t) => t.status === "in_repertoire").length})
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setStatusFilter("in_rehearsal")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition border ${
-                statusFilter === "in_rehearsal"
-                  ? "bg-amber-400 text-slate-950 border-amber-400 font-black"
-                  : "bg-slate-900 text-amber-400 border-slate-800 hover:text-white"
-              }`}
-            >
-              Rehearsal / Review ({tunes.filter((t) => t.status === "in_rehearsal" || t.status === "review").length})
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setStatusFilter("frequent")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 border ${
-                statusFilter === "frequent"
-                  ? "bg-amber-500 text-slate-950 border-amber-400 font-black"
-                  : "bg-slate-900 text-slate-400 border-slate-800 hover:text-white"
-              }`}
-            >
-              <Flame className="w-3.5 h-3.5 text-amber-400" /> Heavy Rotation
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setStatusFilter("vault")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 border ${
-                statusFilter === "vault"
-                  ? "bg-purple-500 text-white border-purple-400 font-black"
-                  : "bg-slate-900 text-slate-400 border-slate-800 hover:text-white"
-              }`}
-            >
-              <Archive className="w-3.5 h-3.5 text-purple-400" /> In Vault (&gt;90 Days)
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setStatusFilter("unplayed")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 border ${
-                statusFilter === "unplayed"
-                  ? "bg-slate-700 text-white border-slate-600 font-black"
-                  : "bg-slate-900 text-slate-400 border-slate-800 hover:text-white"
-              }`}
-            >
-              <RotateCcw className="w-3.5 h-3.5 text-slate-400" /> Unperformed
-            </button>
+            {TUNE_CATEGORIES.map((cat) => {
+              const style = CATEGORY_STYLES[cat.id];
+              const isSelected = categoryFilter === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setCategoryFilter(cat.id)}
+                  title={cat.description}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 border cursor-pointer ${
+                    isSelected ? style.tabActive : style.tabInactive
+                  }`}
+                >
+                  {getCategoryIcon(cat.id)}
+                  <span>{cat.label}</span>
+                  <span className="opacity-80 font-mono text-[11px]">
+                    ({categoryCounts[cat.id] || 0})
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
           {/* Tag Filter & Sort Controls */}
           <div className="flex flex-wrap items-center gap-2">
-            {/* Tag Filter Dropdown */}
+            {/* Tag Filter Dropdown (Tags are NOT categories) */}
             {availableTags.length > 0 && (
               <div className="flex items-center gap-1.5">
                 <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400" />
+                <span className="text-[11px] text-slate-400 font-medium">Tag:</span>
                 <select
+                  aria-label="Filter by tag"
                   value={selectedTag}
                   onChange={(e) => setSelectedTag(e.target.value)}
                   className="bg-slate-900 border border-slate-800 text-slate-300 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-yellow-400 font-semibold"
                 >
-                  <option value="all">All Musical Styles</option>
+                  <option value="all">All Tags</option>
                   {availableTags.map((tag) => (
                     <option key={tag} value={tag}>
                       {tag}
@@ -717,6 +784,7 @@ export default function UnifiedRepertoireLibraryPage() {
             <div className="flex items-center gap-1.5">
               <span className="text-[11px] text-slate-400 font-medium">Sort:</span>
               <select
+                aria-label="Sort songs"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as "title" | "rating" | "ratingCount" | "bpm" | "recent")}
                 className="bg-slate-900 border border-slate-800 text-slate-300 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-yellow-400 font-semibold"
@@ -732,286 +800,279 @@ export default function UnifiedRepertoireLibraryPage() {
         </div>
       </div>
 
-      {/* Educational Note for In Repertoire */}
-      {statusFilter === "in_repertoire" && (
-        <div className="bg-sky-500/10 border border-sky-500/30 rounded-xl p-3.5 text-xs text-sky-200 flex items-center gap-3 shadow-sm">
-          <BookOpen className="w-5 h-5 text-sky-400 shrink-0" />
-          <div>
-            <div className="font-bold text-sky-300">In Repertoire Expectations</div>
-            <p className="text-slate-300 text-[11px] leading-relaxed">
-              Musicians should learn and maintain these charts in their gig folders. While called less frequently on regular street call sheets, they remain ready to be programmed for special events, requests, or deep setlist runs.
-            </p>
-          </div>
-        </div>
-      )}
-
-      {/* Repertoire Cards List (One per line for intuitive scanning and sorting) */}
-      <div className="flex flex-col gap-3">
-        {filteredTunes.map((tune) => {
-          const norm = normalizeSongTitle(tune.title);
-          const stat = analytics[norm];
-          const hasUpvoted = (tune.upvoteUids || []).includes(currentUserId);
-          const hasDownvoted = (tune.downvoteUids || []).includes(currentUserId);
-          const upvoteCount = (tune.upvoteUids || []).length;
-          const downvoteCount = (tune.downvoteUids || []).length;
-          const isPlayingAudio = playingAudioTuneId === tune.id;
-
+      {/* Songs Grouped Prominently by Official Category */}
+      <div className="space-y-8">
+        {groupedTunes.map(({ meta, items }) => {
+          const catStyle = CATEGORY_STYLES[meta.id];
           return (
-            <div
-              key={tune.id}
-              className="bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-xl p-4 sm:p-4.5 shadow-sm transition group flex flex-col justify-between gap-3"
-            >
-              <div className="space-y-2">
-                {/* Header Row: Title, Artist, and Badges */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5 flex-wrap min-w-0">
-                    <div className="w-7 h-7 rounded-lg bg-yellow-400/10 border border-yellow-400/20 flex items-center justify-center shrink-0 text-yellow-400 group-hover:scale-105 transition-transform">
-                      <Music2 className="w-3.5 h-3.5" />
-                    </div>
-
-                    <div className="flex items-baseline gap-2 flex-wrap min-w-0">
-                      <h2 className="text-sm sm:text-base font-extrabold text-white group-hover:text-yellow-400 transition truncate">
-                        {tune.title}
+            <section key={meta.id} aria-label={meta.label} className="space-y-3">
+              {/* Prominent Category Header Banner */}
+              <div className={`border rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${catStyle.banner}`}>
+                <div className="flex items-start sm:items-center gap-3 min-w-0">
+                  <div className={`p-2 rounded-xl bg-slate-950/70 border shrink-0 ${catStyle.badge}`}>
+                    {getCategoryIcon(meta.id, "w-5 h-5")}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h2 className={`text-base sm:text-lg font-extrabold uppercase tracking-wide ${catStyle.heading}`}>
+                        {meta.label}
                       </h2>
-                      {tune.artist && (
-                        <span className="text-xs text-slate-400 truncate">
-                          by <strong className="text-slate-300 font-medium">{tune.artist}</strong>
-                        </span>
-                      )}
+                      <span className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded-full border ${catStyle.countPill}`}>
+                        {items.length} {items.length === 1 ? "song" : "songs"}
+                      </span>
                     </div>
+                    <p className="text-xs text-slate-300 mt-0.5 leading-relaxed">
+                      {meta.description}
+                    </p>
                   </div>
-
-                  {/* Right Badges: Status & Key Signature */}
-                  <div className="flex items-center gap-1.5 shrink-0 self-start sm:self-center">
-                    {/* Status Badge */}
-                    {tune.status === "in_repertoire" && (
-                      <span className="text-[10px] font-bold text-sky-400 bg-sky-500/10 border border-sky-500/20 px-2 py-0.5 rounded flex items-center gap-1">
-                        <BookOpen className="w-3 h-3" /> Repertoire
-                      </span>
-                    )}
-                    {tune.status === "active" && (
-                      <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded">
-                        Active
-                      </span>
-                    )}
-                    {(tune.status === "in_rehearsal" || tune.status === "review") && (
-                      <span className="text-[10px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded">
-                        Rehearsal
-                      </span>
-                    )}
-                    {tune.status === "archived" && (
-                      <span className="text-[10px] font-bold text-slate-500 bg-slate-800 border border-slate-700 px-2 py-0.5 rounded">
-                        Archived
-                      </span>
-                    )}
-
-                    {/* Key Signature */}
-                    {tune.keySignature && (
-                      <span className="text-[10px] font-mono font-bold text-yellow-400 bg-slate-950 px-2 py-0.5 rounded border border-slate-800 shrink-0">
-                        {tune.keySignature}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Musical Specs, Tags, and Notes Line */}
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-400 font-mono">
-                  {tune.tempoBpm ? (
-                    <span className="bg-slate-950 text-yellow-400/90 font-bold px-2 py-0.5 rounded border border-slate-800 text-[11px]">
-                      {tune.tempoBpm} BPM
-                    </span>
-                  ) : null}
-                  {tune.meter && <span className="text-slate-300 font-semibold">{tune.meter}</span>}
-                  {tune.arranger && <span>Arr: {tune.arranger}</span>}
-                  {tune.chartContactName && (
-                    <span className="text-yellow-400/80">Lead: {tune.chartContactName}</span>
-                  )}
-
-                  {/* Tags Chips */}
-                  {tune.tags && tune.tags.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1">
-                      {tune.tags.map((tag, idx) => (
-                        <span
-                          key={idx}
-                          className="text-[9px] font-mono font-medium px-1.5 py-0.5 rounded bg-slate-950 text-slate-400 border border-slate-800"
-                        >
-                          {tag}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-
-                  {/* Notes snippet if present */}
-                  {tune.notes && (
-                    <span className="text-[11px] text-slate-400 italic bg-slate-950/60 px-2 py-0.5 rounded border border-slate-800/60 max-w-xl truncate">
-                      &ldquo;{tune.notes}&rdquo;
-                    </span>
-                  )}
                 </div>
               </div>
 
-              {/* Bottom Row: Performance History, Ratings, and Action Controls */}
-              <div className="pt-2.5 border-t border-slate-800/80 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 text-xs">
-                {/* Left: Performance Frequency & Rating Score */}
-                <div className="flex flex-wrap items-center gap-2.5">
-                  {/* Performance History / Stat */}
-                  {stat ? (
-                    <div className="flex items-center gap-1.5">
-                      <span className="bg-slate-950 text-slate-300 font-mono text-[10px] px-2 py-0.5 rounded border border-slate-800">
-                        Played {stat.playCount} {stat.playCount === 1 ? "time" : "times"}
-                      </span>
+              {/* Category Songs List */}
+              {items.length > 0 ? (
+                <div className="flex flex-col gap-3">
+                  {items.map((tune) => {
+                    const norm = normalizeSongTitle(tune.title);
+                    const stat = analytics[norm];
+                    const hasUpvoted = (tune.upvoteUids || []).includes(currentUserId);
+                    const hasDownvoted = (tune.downvoteUids || []).includes(currentUserId);
+                    const upvoteCount = (tune.upvoteUids || []).length;
+                    const downvoteCount = (tune.downvoteUids || []).length;
+                    const isPlayingAudio = playingAudioTuneId === tune.id;
+                    const tuneCatMeta = TUNE_CATEGORY_MAP[tune.category];
+                    const tuneCatStyle = CATEGORY_STYLES[tune.category];
 
-                      {stat.statusCategory === "frequent" && (
-                        <span className="bg-amber-400/10 text-amber-400 text-[10px] font-bold px-2 py-0.5 rounded border border-amber-400/20 flex items-center gap-1">
-                          <Flame className="w-3 h-3" /> Recent Rotation
-                        </span>
-                      )}
-
-                      {stat.statusCategory === "vault" && (
-                        <span className="bg-purple-500/10 text-purple-400 text-[10px] font-bold px-2 py-0.5 rounded border border-purple-500/20 flex items-center gap-1">
-                          <Archive className="w-3 h-3" /> In Vault
-                        </span>
-                      )}
-                    </div>
-                  ) : (
-                    <span className="text-slate-500 text-[11px] flex items-center gap-1">
-                      <Sparkles className="w-3 h-3 text-yellow-400/60" /> Ready for setlists
-                    </span>
-                  )}
-
-                  {/* 1-5 Star Member Rating & Score */}
-                  <div className="bg-slate-950/70 border border-slate-800/80 rounded-lg px-2.5 py-1 flex items-center gap-2">
-                    <div className="flex items-center gap-1">
-                      <Star className="w-3 h-3 text-amber-400 fill-amber-400 shrink-0" />
-                      <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">Score:</span>
-                      <StarRating
-                        score={tune.ratingAverage || 0}
-                        count={tune.ratingCount || 0}
-                        size="sm"
-                        showCount={true}
-                        showScoreText={true}
-                      />
-                    </div>
-
-                    <div className="w-px h-3 bg-slate-800 mx-0.5" />
-
-                    <div className="flex items-center gap-1">
-                      <span className="text-[10px] text-slate-400 font-medium">Rate:</span>
-                      <StarRating
-                        score={tune.ratingAverage || 0}
-                        count={tune.ratingCount || 0}
-                        userRating={currentUserId && tune.ratings ? tune.ratings[currentUserId] : undefined}
-                        interactive={Boolean(currentUserId)}
-                        size="sm"
-                        showCount={false}
-                        showScoreText={false}
-                        onRate={(stars) => handleRateTune(tune.id, stars)}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Right Action Buttons */}
-                <div className="flex items-center gap-2 shrink-0 self-end md:self-auto flex-wrap">
-                  {/* Reaction Up/Down Voting */}
-                  <div className="flex items-center gap-1 bg-slate-950 px-1.5 py-1 rounded-lg border border-slate-800">
-                    <button
-                      type="button"
-                      onClick={() => handleVote(tune.id, "up")}
-                      className={`flex items-center gap-1 text-[11px] font-mono px-1.5 py-0.5 rounded transition ${
-                        hasUpvoted ? "text-emerald-400 bg-emerald-500/10 font-bold" : "text-slate-500 hover:text-slate-300"
-                      }`}
-                      title="Favorite / Vote Up"
-                    >
-                      <ThumbsUp className="w-3 h-3" />
-                      <span>{upvoteCount}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleVote(tune.id, "down")}
-                      className={`flex items-center gap-1 text-[11px] font-mono px-1.5 py-0.5 rounded transition ${
-                        hasDownvoted ? "text-rose-400 bg-rose-500/10 font-bold" : "text-slate-500 hover:text-slate-300"
-                      }`}
-                      title="Needs Work / Vote Down"
-                    >
-                      <ThumbsDown className="w-3 h-3" />
-                      <span>{downvoteCount}</span>
-                    </button>
-                  </div>
-
-                  {/* Audio Sample Player Button */}
-                  {tune.audioSampleUrl && (
-                    <button
-                      type="button"
-                      onClick={() => handleTogglePlayAudio(tune)}
-                      className={`px-2 py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition ${
-                        isPlayingAudio
-                          ? "bg-yellow-400 text-slate-950 border-yellow-400"
-                          : "bg-slate-950 text-slate-300 border-slate-800 hover:border-yellow-400/40 hover:text-yellow-400"
-                      }`}
-                      title={isPlayingAudio ? "Pause Audio Preview" : "Play Audio Reference Sample"}
-                    >
-                      {isPlayingAudio ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                      <span>Sample</span>
-                    </button>
-                  )}
-
-                  {/* Discussion Comments Button */}
-                  <button
-                    type="button"
-                    onClick={() => setSelectedTuneForComments(tune)}
-                    className="px-2.5 py-1.5 rounded-lg bg-slate-950 text-slate-300 hover:text-yellow-400 border border-slate-800 hover:border-yellow-400/40 transition flex items-center gap-1.5 text-xs font-semibold"
-                    title="View & Add Rehearsal Discussion"
-                  >
-                    <MessageSquare className="w-3.5 h-3.5 text-yellow-400" />
-                    <span>Comments</span>
-                  </button>
-
-                  {/* Sheet Music Charts Viewer */}
-                  {tune.driveLink && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        dispatchPortalInteraction("open_charts_modal", tune.title, { tuneId: tune.id });
-                        setSelectedTuneForCharts(tune);
-                      }}
-                      className="px-2.5 py-1.5 rounded-lg bg-yellow-400/10 hover:bg-yellow-400/20 text-yellow-400 border border-yellow-400/20 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
-                      title="View Sheet Music Charts & Reference Audio"
-                    >
-                      <Music2 className="w-3.5 h-3.5" />
-                      <span>Charts</span>
-                    </button>
-                  )}
-
-                  {/* Manager Actions: Edit & Delete */}
-                  {canManage && (
-                    <div className="flex items-center gap-1 pl-1 border-l border-slate-800">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenEditModal(tune)}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
-                        title="Edit Chart Metadata"
+                    return (
+                      <div
+                        key={tune.id}
+                        className="bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-xl p-4 sm:p-4.5 shadow-sm transition group flex flex-col justify-between gap-3"
                       >
-                        <Edit3 className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteTune(tune.id, tune.title)}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition"
-                        title="Delete Chart"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  )}
+                        <div className="space-y-2">
+                          {/* Header Row: Title, Artist, and Prominent Category Badge */}
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div className="flex items-center gap-2.5 flex-wrap min-w-0">
+                              <div className="w-7 h-7 rounded-lg bg-yellow-400/10 border border-yellow-400/20 flex items-center justify-center shrink-0 text-yellow-400 group-hover:scale-105 transition-transform">
+                                <Music2 className="w-3.5 h-3.5" />
+                              </div>
+
+                              <div className="flex items-baseline gap-2 flex-wrap min-w-0">
+                                <h3 className="text-sm sm:text-base font-extrabold text-white group-hover:text-yellow-400 transition truncate">
+                                  {tune.title}
+                                </h3>
+                                {tune.artist && (
+                                  <span className="text-xs text-slate-400 truncate">
+                                    by <strong className="text-slate-300 font-medium">{tune.artist}</strong>
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Right Badges: Category & Key Signature */}
+                            <div className="flex items-center gap-1.5 shrink-0 self-start sm:self-center">
+                              <span
+                                className={`text-[11px] font-bold border px-2.5 py-0.5 rounded-full flex items-center gap-1 ${tuneCatStyle.badge}`}
+                                title={tuneCatMeta.description}
+                              >
+                                {getCategoryIcon(tune.category, "w-3 h-3")}
+                                <span>{tuneCatMeta.label}</span>
+                              </span>
+
+                              {/* Key Signature */}
+                              {tune.keySignature && (
+                                <span className="text-[10px] font-mono font-bold text-yellow-400 bg-slate-950 px-2 py-0.5 rounded border border-slate-800 shrink-0">
+                                  {tune.keySignature}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Musical Specs, Tags, and Notes Line */}
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-400 font-mono">
+                            {tune.tempoBpm ? (
+                              <span className="bg-slate-950 text-yellow-400/90 font-bold px-2 py-0.5 rounded border border-slate-800 text-[11px]">
+                                {tune.tempoBpm} BPM
+                              </span>
+                            ) : null}
+                            {tune.meter && <span className="text-slate-300 font-semibold">{tune.meter}</span>}
+                            {tune.arranger && <span>Arr: {tune.arranger}</span>}
+                            {tune.chartContactName && (
+                              <span className="text-yellow-400/80">Lead: {tune.chartContactName}</span>
+                            )}
+
+                            {/* Tags Chips */}
+                            {tune.tags && tune.tags.length > 0 && (
+                              <div className="flex flex-wrap items-center gap-1">
+                                {tune.tags.map((tag, idx) => (
+                                  <span
+                                    key={idx}
+                                    className="text-[9px] font-mono font-medium px-1.5 py-0.5 rounded bg-slate-950 text-slate-400 border border-slate-800"
+                                  >
+                                    #{tag}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+
+                            {/* Notes snippet if present */}
+                            {tune.notes && (
+                              <span className="text-[11px] text-slate-400 italic bg-slate-950/60 px-2 py-0.5 rounded border border-slate-800/60 max-w-xl truncate">
+                                &ldquo;{tune.notes}&rdquo;
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Bottom Row: Performance History, Ratings, and Action Controls */}
+                        <div className="pt-2.5 border-t border-slate-800/80 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 text-xs">
+                          {/* Left: Performance Frequency & Rating Score */}
+                          <div className="flex flex-wrap items-center gap-2.5">
+                            {stat ? (
+                              <span className="bg-slate-950 text-slate-300 font-mono text-[10px] px-2 py-0.5 rounded border border-slate-800">
+                                Played {stat.playCount} {stat.playCount === 1 ? "time" : "times"}
+                              </span>
+                            ) : (
+                              <span className="text-slate-500 text-[11px] flex items-center gap-1">
+                                <Sparkles className="w-3 h-3 text-yellow-400/60" /> Not yet logged on a setlist
+                              </span>
+                            )}
+
+                            {/* 1-5 Star Member Rating & Score */}
+                            <div className="bg-slate-950/70 border border-slate-800/80 rounded-lg px-2.5 py-1 flex items-center gap-2">
+                              <div className="flex items-center gap-1">
+                                <Star className="w-3 h-3 text-amber-400 fill-amber-400 shrink-0" />
+                                <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">Score:</span>
+                                <StarRating
+                                  score={tune.ratingAverage || 0}
+                                  count={tune.ratingCount || 0}
+                                  size="sm"
+                                  showCount={true}
+                                  showScoreText={true}
+                                />
+                              </div>
+
+                              <div className="w-px h-3 bg-slate-800 mx-0.5" />
+
+                              <div className="flex items-center gap-1">
+                                <span className="text-[10px] text-slate-400 font-medium">Rate:</span>
+                                <StarRating
+                                  score={tune.ratingAverage || 0}
+                                  count={tune.ratingCount || 0}
+                                  userRating={currentUserId && tune.ratings ? tune.ratings[currentUserId] : undefined}
+                                  interactive={Boolean(currentUserId)}
+                                  size="sm"
+                                  showCount={false}
+                                  showScoreText={false}
+                                  onRate={(stars) => handleRateTune(tune.id, stars)}
+                                />
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Right Action Buttons */}
+                          <div className="flex items-center gap-2 shrink-0 self-end md:self-auto flex-wrap">
+                            <div className="flex items-center gap-1 bg-slate-950 px-1.5 py-1 rounded-lg border border-slate-800">
+                              <button
+                                type="button"
+                                onClick={() => handleVote(tune.id, "up")}
+                                className={`flex items-center gap-1 text-[11px] font-mono px-1.5 py-0.5 rounded transition ${
+                                  hasUpvoted ? "text-emerald-400 bg-emerald-500/10 font-bold" : "text-slate-500 hover:text-slate-300"
+                                }`}
+                                title="Favorite / Vote Up"
+                              >
+                                <ThumbsUp className="w-3 h-3" />
+                                <span>{upvoteCount}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleVote(tune.id, "down")}
+                                className={`flex items-center gap-1 text-[11px] font-mono px-1.5 py-0.5 rounded transition ${
+                                  hasDownvoted ? "text-rose-400 bg-rose-500/10 font-bold" : "text-slate-500 hover:text-slate-300"
+                                }`}
+                                title="Needs Work / Vote Down"
+                              >
+                                <ThumbsDown className="w-3 h-3" />
+                                <span>{downvoteCount}</span>
+                              </button>
+                            </div>
+
+                            {tune.audioSampleUrl && (
+                              <button
+                                type="button"
+                                onClick={() => handleTogglePlayAudio(tune)}
+                                className={`px-2 py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition ${
+                                  isPlayingAudio
+                                    ? "bg-yellow-400 text-slate-950 border-yellow-400"
+                                    : "bg-slate-950 text-slate-300 border-slate-800 hover:border-yellow-400/40 hover:text-yellow-400"
+                                }`}
+                                title={isPlayingAudio ? "Pause Audio Preview" : "Play Audio Reference Sample"}
+                              >
+                                {isPlayingAudio ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                                <span>Sample</span>
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => setSelectedTuneForComments(tune)}
+                              className="px-2.5 py-1.5 rounded-lg bg-slate-950 text-slate-300 hover:text-yellow-400 border border-slate-800 hover:border-yellow-400/40 transition flex items-center gap-1.5 text-xs font-semibold"
+                              title="View & Add Rehearsal Discussion"
+                            >
+                              <MessageSquare className="w-3.5 h-3.5 text-yellow-400" />
+                              <span>Comments</span>
+                            </button>
+
+                            {tune.driveLink && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  dispatchPortalInteraction("open_charts_modal", tune.title, { tuneId: tune.id });
+                                  setSelectedTuneForCharts(tune);
+                                }}
+                                className="px-2.5 py-1.5 rounded-lg bg-yellow-400/10 hover:bg-yellow-400/20 text-yellow-400 border border-yellow-400/20 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
+                                title="View Sheet Music Charts & Reference Audio"
+                              >
+                                <Music2 className="w-3.5 h-3.5" />
+                                <span>Charts</span>
+                              </button>
+                            )}
+
+                            {canManage && (
+                              <div className="flex items-center gap-1 pl-1 border-l border-slate-800">
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenEditModal(tune)}
+                                  className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+                                  title="Edit Chart Metadata"
+                                >
+                                  <Edit3 className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteTune(tune.id, tune.title)}
+                                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition"
+                                  title="Delete Chart"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-              </div>
-            </div>
+              ) : (
+                <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-8 text-center text-xs text-slate-400">
+                  No songs currently in <strong className="text-white">{meta.label}</strong> matching your filters.
+                </div>
+              )}
+            </section>
           );
         })}
       </div>
 
-      {filteredTunes.length === 0 && (
+      {filteredTunes.length === 0 && categoryFilter === "all" && (
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-12 text-center space-y-3">
           <Music2 className="w-8 h-8 text-slate-600 mx-auto" />
           <h3 className="text-sm font-bold text-white">No Songs Found</h3>
@@ -1022,7 +1083,7 @@ export default function UnifiedRepertoireLibraryPage() {
             type="button"
             onClick={() => {
               setSearch("");
-              setStatusFilter("all");
+              setCategoryFilter("all");
               setSelectedTag("all");
             }}
             className="text-xs font-bold text-yellow-400 hover:text-yellow-300"
@@ -1157,18 +1218,22 @@ export default function UnifiedRepertoireLibraryPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-[11px] font-semibold text-slate-300 block mb-1">Repertoire Status</label>
+                  <label className="text-[11px] font-semibold text-slate-300 block mb-1">Song Category *</label>
                   <select
-                    value={formStatus}
-                    onChange={(e) => setFormStatus(e.target.value as TuneStatus)}
+                    required
+                    value={formCategory}
+                    onChange={(e) => setFormCategory(e.target.value as TuneCategory)}
                     className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-yellow-400"
                   >
-                    <option value="active">Active Rotation (Main Gig Book)</option>
-                    <option value="in_repertoire">In Repertoire (Learn & Maintain)</option>
-                    <option value="in_rehearsal">In Rehearsal / Under Development</option>
-                    <option value="review">Review Queue</option>
-                    <option value="archived">Archived / Dormant</option>
+                    {TUNE_CATEGORIES.map((cat) => (
+                      <option key={cat.id} value={cat.id}>
+                        {cat.label}
+                      </option>
+                    ))}
                   </select>
+                  <p className="text-[10px] text-slate-400 mt-1 leading-relaxed">
+                    {TUNE_CATEGORY_MAP[formCategory].description}
+                  </p>
                 </div>
 
                 <div>

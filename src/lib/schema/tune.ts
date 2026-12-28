@@ -1,6 +1,118 @@
 // src/lib/schema/tune.ts
 import { z } from "zod";
 
+export const TuneCategoryEnum = z.enum([
+  "a_list",
+  "b_list",
+  "in_development",
+  "on_the_bubble",
+  "junk_pile",
+]);
+
+export type TuneCategory = z.infer<typeof TuneCategoryEnum>;
+
+export interface TuneCategoryMeta {
+  id: TuneCategory;
+  label: string;
+  description: string;
+  order: number;
+}
+
+export const TUNE_CATEGORIES: readonly TuneCategoryMeta[] = [
+  {
+    id: "a_list",
+    label: "A List",
+    description:
+      "Members should focus on learning these, as they are likely to be played at every gig.",
+    order: 1,
+  },
+  {
+    id: "b_list",
+    label: "B List",
+    description:
+      "Members should learn these, as they may be played at any gig, but less likely.",
+    order: 2,
+  },
+  {
+    id: "in_development",
+    label: "In Development",
+    description:
+      "Songs that the band is currently working on and won't be played at gigs yet.",
+    order: 3,
+  },
+  {
+    id: "on_the_bubble",
+    label: "On the Bubble",
+    description:
+      "Songs that we haven't given up hope on quite yet.",
+    order: 4,
+  },
+  {
+    id: "junk_pile",
+    label: "Junk Pile",
+    description:
+      "Songs that we have moved on from and they won't be played at gigs.",
+    order: 5,
+  },
+] as const;
+
+export const TUNE_CATEGORY_MAP: Record<TuneCategory, TuneCategoryMeta> = {
+  a_list: TUNE_CATEGORIES[0],
+  b_list: TUNE_CATEGORIES[1],
+  in_development: TUNE_CATEGORIES[2],
+  on_the_bubble: TUNE_CATEGORIES[3],
+  junk_pile: TUNE_CATEGORIES[4],
+};
+
+/**
+ * Normalizes any canonical category or legacy status/lifecycle value into one of
+ * the 5 official song categories.
+ */
+export function normalizeTuneCategory(
+  rawCategory?: string | null,
+  rawStatus?: string | null,
+  rawLifecycle?: string | null
+): TuneCategory {
+  const candidates = [rawCategory, rawStatus, rawLifecycle]
+    .filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+    .map((v) => v.trim().toLowerCase());
+
+  for (const val of candidates) {
+    if (val === "a_list" || val === "active" || val === "active_rotation") {
+      return "a_list";
+    }
+    if (val === "b_list" || val === "in_repertoire") {
+      return "b_list";
+    }
+    if (val === "in_development" || val === "in_rehearsal" || val === "concept") {
+      return "in_development";
+    }
+    if (val === "on_the_bubble" || val === "review") {
+      return "on_the_bubble";
+    }
+    if (val === "junk_pile" || val === "archived") {
+      return "junk_pile";
+    }
+  }
+
+  return "a_list";
+}
+
+export function getLegacyStatusForCategory(category: TuneCategory): TuneStatus {
+  switch (category) {
+    case "a_list":
+      return "active";
+    case "b_list":
+      return "in_repertoire";
+    case "in_development":
+      return "in_rehearsal";
+    case "on_the_bubble":
+      return "review";
+    case "junk_pile":
+      return "archived";
+  }
+}
+
 export const TuneLifecycleEnum = z.enum([
   "concept",
   "in_rehearsal",
@@ -39,6 +151,7 @@ export const TuneSchema = z.object({
   durationSeconds: z.number().default(180),
   lifecycleStatus: TuneLifecycleEnum.default("active_rotation"),
   status: TuneStatusEnum.default("active"),
+  category: TuneCategoryEnum.default("a_list"),
   notes: z.string().default(""),
   driveLink: z.string().default(""),
   audioSampleUrl: z.string().default(""),
