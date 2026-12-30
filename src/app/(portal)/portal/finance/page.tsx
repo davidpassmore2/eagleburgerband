@@ -179,28 +179,67 @@ function FinanceHubContent() {
       }
     });
 
-    // 2. Transactions
-    const qTx = query(collection(db, "transactions"), orderBy("date", "desc"));
-    const unsubTx = onSnapshot(qTx, (snap) => {
-      const list: Transaction[] = [];
-      snap.forEach((d) => {
-        const parsed = TransactionSchema.safeParse({ id: d.id, ...d.data() });
-        if (parsed.success) list.push(parsed.data);
-      });
-      setTransactions(list);
-      setLoadingData(false);
-    });
+    // 2. Transactions (Treasurers & Admins only per Firestore rules)
+    let unsubTx: () => void = () => {};
+    if (isManager) {
+      const qTx = query(collection(db, "transactions"), orderBy("date", "desc"));
+      unsubTx = onSnapshot(
+        qTx,
+        (snap) => {
+          const list: Transaction[] = [];
+          snap.forEach((d) => {
+            const parsed = TransactionSchema.safeParse({ id: d.id, ...d.data() });
+            if (parsed.success) list.push(parsed.data);
+          });
+          setTransactions(list);
+          setLoadingData(false);
+        },
+        (err) => {
+          console.warn("Transactions listener notice:", err);
+          setLoadingData(false);
+        }
+      );
+    }
 
-    // 3. Reimbursements
-    const qReimb = query(collection(db, "reimbursements"), orderBy("createdAt", "desc"));
-    const unsubReimb = onSnapshot(qReimb, (snap) => {
-      const list: Reimbursement[] = [];
-      snap.forEach((d) => {
-        const parsed = ReimbursementSchema.safeParse({ id: d.id, ...d.data() });
-        if (parsed.success) list.push(parsed.data);
-      });
-      setReimbursements(list);
-    });
+    // 3. Reimbursements (Treasurers see all; members see only their own claims)
+    let unsubReimb: () => void = () => {};
+    if (isManager) {
+      const qReimb = query(collection(db, "reimbursements"), orderBy("createdAt", "desc"));
+      unsubReimb = onSnapshot(
+        qReimb,
+        (snap) => {
+          const list: Reimbursement[] = [];
+          snap.forEach((d) => {
+            const parsed = ReimbursementSchema.safeParse({ id: d.id, ...d.data() });
+            if (parsed.success) list.push(parsed.data);
+          });
+          setReimbursements(list);
+        },
+        (err) => console.warn("Reimbursements listener notice:", err)
+      );
+    } else if (profile?.uid) {
+      const qMyReimb = query(
+        collection(db, "reimbursements"),
+        where("applicantUid", "==", profile.uid),
+        orderBy("createdAt", "desc")
+      );
+      unsubReimb = onSnapshot(
+        qMyReimb,
+        (snap) => {
+          const list: Reimbursement[] = [];
+          snap.forEach((d) => {
+            const parsed = ReimbursementSchema.safeParse({ id: d.id, ...d.data() });
+            if (parsed.success) list.push(parsed.data);
+          });
+          setReimbursements(list);
+          setLoadingData(false);
+        },
+        (err) => {
+          console.warn("My reimbursements listener notice:", err);
+          setLoadingData(false);
+        }
+      );
+    }
 
     // 4. Donations & Suggestions
     const qDonations = query(collection(db, "donations"), orderBy("createdAt", "desc"));
@@ -266,7 +305,7 @@ function FinanceHubContent() {
       unsubUsers();
       unsubComments();
     };
-  }, [authLoading]);
+  }, [authLoading, isManager, profile?.uid]);
 
   // Derived Financial Metrics
   const startingBal = treasuryConfig.startingBalance || 0;

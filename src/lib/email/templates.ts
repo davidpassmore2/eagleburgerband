@@ -1,5 +1,6 @@
 // src/lib/email/templates.ts
 import { EmailTemplateType } from "@/lib/schema/emailLog";
+import { escapeHtml } from "@/lib/security/escapeHtml";
 
 export interface TemplateDefinition {
   type: EmailTemplateType;
@@ -339,19 +340,19 @@ export function renderInviteEmail(params: {
   const notesHtml = params.notes?.trim()
     ? `<div style="background-color: #1e293b; padding: 14px; border-radius: 8px; margin: 16px 0; border-left: 4px solid #38bdf8;">
         <p style="margin: 0; font-size: 13px; color: #94a3b8;"><strong>Note from Band Management:</strong></p>
-        <p style="margin: 6px 0 0 0; font-size: 13px; color: #f8fafc;">${params.notes}</p>
+        <p style="margin: 6px 0 0 0; font-size: 13px; color: #f8fafc;">${escapeHtml(params.notes)}</p>
       </div>`
     : "";
 
   const innerHtml = `
     <h2>Welcome to the Eagleburger Band!</h2>
-    <p>Hey <strong>${name}</strong>,</p>
+    <p>Hey <strong>${escapeHtml(name)}</strong>,</p>
     <p>You have been officially invited to join the <strong>Eagleburger Band</strong>! Our brass and percussion sections are thrilled to have your sound on the street with us.</p>
     
     <div style="background-color: #1e293b; border: 1px solid #334155; padding: 16px; border-radius: 8px; margin: 20px 0;">
       <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
-        ${params.sectionName ? `<tr style="border-bottom: 1px solid #334155;"><td style="padding: 6px 0; color: #94a3b8; width: 120px;"><strong>Section:</strong></td><td style="padding: 6px 0; color: #f59e0b; font-weight: bold;">${params.sectionName}</td></tr>` : ""}
-        <tr><td style="padding: 6px 0; color: #94a3b8; width: 120px;"><strong>Instrument(s):</strong></td><td style="padding: 6px 0; color: #f8fafc;">${instrumentsList}</td></tr>
+        ${params.sectionName ? `<tr style="border-bottom: 1px solid #334155;"><td style="padding: 6px 0; color: #94a3b8; width: 120px;"><strong>Section:</strong></td><td style="padding: 6px 0; color: #f59e0b; font-weight: bold;">${escapeHtml(params.sectionName)}</td></tr>` : ""}
+        <tr><td style="padding: 6px 0; color: #94a3b8; width: 120px;"><strong>Instrument(s):</strong></td><td style="padding: 6px 0; color: #f8fafc;">${escapeHtml(instrumentsList)}</td></tr>
       </table>
     </div>
 
@@ -396,31 +397,31 @@ export function renderCallSheetEmail(params: {
   const subject = `Call Sheet: ${params.gigTitle} — ${params.date}`;
 
   const innerHtml = `
-    <h2>Performance Call Sheet: ${params.gigTitle}</h2>
+    <h2>Performance Call Sheet: ${escapeHtml(params.gigTitle)}</h2>
     <p>Hey Musicians,</p>
-    <p>Here are the finalized logistics for our upcoming appearance at <strong>${params.gigTitle}</strong> on <strong>${params.date}</strong>.</p>
+    <p>Here are the finalized logistics for our upcoming appearance at <strong>${escapeHtml(params.gigTitle)}</strong> on <strong>${escapeHtml(params.date)}</strong>.</p>
 
     <div style="background-color: #1e293b; border: 1px solid #334155; padding: 18px; border-radius: 8px; margin: 18px 0;">
       <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
         <tr style="border-bottom: 1px solid #334155;">
           <td style="padding: 8px 0; color: #94a3b8; width: 140px;"><strong>Date:</strong></td>
-          <td style="padding: 8px 0; color: #f8fafc; font-weight: bold;">${params.date}</td>
+          <td style="padding: 8px 0; color: #f8fafc; font-weight: bold;">${escapeHtml(params.date)}</td>
         </tr>
         <tr style="border-bottom: 1px solid #334155;">
           <td style="padding: 8px 0; color: #94a3b8;"><strong>Call Time:</strong></td>
-          <td style="padding: 8px 0; color: #f59e0b; font-weight: bold; font-size: 15px;">${params.callTime || "TBD"}</td>
+          <td style="padding: 8px 0; color: #f59e0b; font-weight: bold; font-size: 15px;">${escapeHtml(params.callTime || "TBD")}</td>
         </tr>
         <tr style="border-bottom: 1px solid #334155;">
           <td style="padding: 8px 0; color: #94a3b8;"><strong>Downbeat:</strong></td>
-          <td style="padding: 8px 0; color: #10b981; font-weight: bold;">${params.downbeat || "TBD"}</td>
+          <td style="padding: 8px 0; color: #10b981; font-weight: bold;">${escapeHtml(params.downbeat || "TBD")}</td>
         </tr>
         <tr style="border-bottom: 1px solid #334155;">
           <td style="padding: 8px 0; color: #94a3b8;"><strong>Venue:</strong></td>
-          <td style="padding: 8px 0; color: #f8fafc;">${params.venue || "TBD"}</td>
+          <td style="padding: 8px 0; color: #f8fafc;">${escapeHtml(params.venue || "TBD")}</td>
         </tr>
         <tr>
           <td style="padding: 8px 0; color: #94a3b8;"><strong>Staging / Address:</strong></td>
-          <td style="padding: 8px 0; color: #cbd5e1;">${params.address || "See portal for GPS coordinates"}</td>
+          <td style="padding: 8px 0; color: #cbd5e1;">${escapeHtml(params.address || "See portal for GPS coordinates")}</td>
         </tr>
       </table>
     </div>
@@ -428,13 +429,13 @@ export function renderCallSheetEmail(params: {
     ${params.attire ? `
     <div style="background-color: #1e293b; padding: 14px; border-radius: 8px; margin: 16px 0; border-left: 4px solid #f59e0b;">
       <p style="margin: 0; font-size: 13px; color: #f59e0b;"><strong>Attire Guidelines:</strong></p>
-      <p style="margin: 4px 0 0 0; font-size: 13px; color: #cbd5e1;">${params.attire}</p>
+      <p style="margin: 4px 0 0 0; font-size: 13px; color: #cbd5e1;">${escapeHtml(params.attire)}</p>
     </div>` : ""}
 
     ${params.notes ? `
     <div style="background-color: #1e293b; padding: 14px; border-radius: 8px; margin: 16px 0;">
       <p style="margin: 0; font-size: 13px; color: #94a3b8;"><strong>Special Instructions:</strong></p>
-      <p style="margin: 4px 0 0 0; font-size: 13px; color: #e2e8f0;">${params.notes}</p>
+      <p style="margin: 4px 0 0 0; font-size: 13px; color: #e2e8f0;">${escapeHtml(params.notes)}</p>
     </div>` : ""}
 
     <p style="text-align: center; margin: 26px 0;">
@@ -464,16 +465,16 @@ export function renderBookingClientReceipt(params: {
 
   const innerHtml = `
     <h2>We Received Your Booking Inquiry!</h2>
-    <p>Dear <strong>${params.clientName}</strong>,</p>
+    <p>Dear <strong>${escapeHtml(params.clientName)}</strong>,</p>
     <p>Thank you for reaching out to the <strong>Eagleburger Band</strong>! We have received your performance inquiry and our booking coordinators are reviewing our schedule and instrumentation availability.</p>
 
     <div style="background-color: #1e293b; border: 1px solid #334155; padding: 16px; border-radius: 8px; margin: 20px 0;">
       <h3 style="margin: 0 0 10px 0; color: #f59e0b; font-size: 14px;">Inquiry Summary:</h3>
       <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
-        <tr style="border-bottom: 1px solid #334155;"><td style="padding: 6px 0; color: #94a3b8; width: 130px;"><strong>Event:</strong></td><td style="padding: 6px 0; color: #f8fafc;">${params.eventTitle}</td></tr>
-        ${params.date ? `<tr style="border-bottom: 1px solid #334155;"><td style="padding: 6px 0; color: #94a3b8;"><strong>Requested Date:</strong></td><td style="padding: 6px 0; color: #f8fafc;">${params.date}</td></tr>` : ""}
-        ${params.venue ? `<tr style="border-bottom: 1px solid #334155;"><td style="padding: 6px 0; color: #94a3b8;"><strong>Location/Venue:</strong></td><td style="padding: 6px 0; color: #f8fafc;">${params.venue}</td></tr>` : ""}
-        ${params.budget ? `<tr><td style="padding: 6px 0; color: #94a3b8;"><strong>Target Budget:</strong></td><td style="padding: 6px 0; color: #10b981;">$${params.budget}</td></tr>` : ""}
+        <tr style="border-bottom: 1px solid #334155;"><td style="padding: 6px 0; color: #94a3b8; width: 130px;"><strong>Event:</strong></td><td style="padding: 6px 0; color: #f8fafc;">${escapeHtml(params.eventTitle)}</td></tr>
+        ${params.date ? `<tr style="border-bottom: 1px solid #334155;"><td style="padding: 6px 0; color: #94a3b8;"><strong>Requested Date:</strong></td><td style="padding: 6px 0; color: #f8fafc;">${escapeHtml(params.date)}</td></tr>` : ""}
+        ${params.venue ? `<tr style="border-bottom: 1px solid #334155;"><td style="padding: 6px 0; color: #94a3b8;"><strong>Location/Venue:</strong></td><td style="padding: 6px 0; color: #f8fafc;">${escapeHtml(params.venue)}</td></tr>` : ""}
+        ${params.budget ? `<tr><td style="padding: 6px 0; color: #94a3b8;"><strong>Target Budget:</strong></td><td style="padding: 6px 0; color: #10b981;">$${escapeHtml(params.budget)}</td></tr>` : ""}
       </table>
     </div>
 
@@ -518,20 +519,20 @@ export function renderBookingDirectorAlert(params: {
     <div style="background-color: #1e293b; border: 1px solid #334155; padding: 16px; border-radius: 8px; margin: 16px 0;">
       <h3 style="margin: 0 0 10px 0; color: #ffffff; font-size: 14px;">Client Details:</h3>
       <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
-        <tr style="border-bottom: 1px solid #334155;"><td style="padding: 6px 0; color: #94a3b8; width: 130px;"><strong>Client Name:</strong></td><td style="padding: 6px 0; color: #f8fafc; font-weight: bold;">${params.clientName}</td></tr>
-        <tr style="border-bottom: 1px solid #334155;"><td style="padding: 6px 0; color: #94a3b8;"><strong>Email:</strong></td><td style="padding: 6px 0;"><a href="mailto:${params.clientEmail}" style="color: #38bdf8;">${params.clientEmail}</a></td></tr>
-        ${params.phone ? `<tr style="border-bottom: 1px solid #334155;"><td style="padding: 6px 0; color: #94a3b8;"><strong>Phone:</strong></td><td style="padding: 6px 0; color: #f8fafc;"><a href="tel:${params.phone}" style="color: #38bdf8;">${params.phone}</a></td></tr>` : ""}
-        <tr style="border-bottom: 1px solid #334155;"><td style="padding: 6px 0; color: #94a3b8;"><strong>Event:</strong></td><td style="padding: 6px 0; color: #f8fafc;">${params.eventTitle}</td></tr>
-        <tr style="border-bottom: 1px solid #334155;"><td style="padding: 6px 0; color: #94a3b8;"><strong>Date:</strong></td><td style="padding: 6px 0; color: #f8fafc;">${params.date || "Not specified"}</td></tr>
-        <tr style="border-bottom: 1px solid #334155;"><td style="padding: 6px 0; color: #94a3b8;"><strong>Venue:</strong></td><td style="padding: 6px 0; color: #f8fafc;">${params.venue || "Not specified"}</td></tr>
-        <tr><td style="padding: 6px 0; color: #94a3b8;"><strong>Budget:</strong></td><td style="padding: 6px 0; color: #10b981;">${params.budget ? `$${params.budget}` : "Not provided"}</td></tr>
+        <tr style="border-bottom: 1px solid #334155;"><td style="padding: 6px 0; color: #94a3b8; width: 130px;"><strong>Client Name:</strong></td><td style="padding: 6px 0; color: #f8fafc; font-weight: bold;">${escapeHtml(params.clientName)}</td></tr>
+        <tr style="border-bottom: 1px solid #334155;"><td style="padding: 6px 0; color: #94a3b8;"><strong>Email:</strong></td><td style="padding: 6px 0;"><a href="mailto:${escapeHtml(params.clientEmail)}" style="color: #38bdf8;">${escapeHtml(params.clientEmail)}</a></td></tr>
+        ${params.phone ? `<tr style="border-bottom: 1px solid #334155;"><td style="padding: 6px 0; color: #94a3b8;"><strong>Phone:</strong></td><td style="padding: 6px 0; color: #f8fafc;"><a href="tel:${escapeHtml(params.phone)}" style="color: #38bdf8;">${escapeHtml(params.phone)}</a></td></tr>` : ""}
+        <tr style="border-bottom: 1px solid #334155;"><td style="padding: 6px 0; color: #94a3b8;"><strong>Event:</strong></td><td style="padding: 6px 0; color: #f8fafc;">${escapeHtml(params.eventTitle)}</td></tr>
+        <tr style="border-bottom: 1px solid #334155;"><td style="padding: 6px 0; color: #94a3b8;"><strong>Date:</strong></td><td style="padding: 6px 0; color: #f8fafc;">${escapeHtml(params.date || "Not specified")}</td></tr>
+        <tr style="border-bottom: 1px solid #334155;"><td style="padding: 6px 0; color: #94a3b8;"><strong>Venue:</strong></td><td style="padding: 6px 0; color: #f8fafc;">${escapeHtml(params.venue || "Not specified")}</td></tr>
+        <tr><td style="padding: 6px 0; color: #94a3b8;"><strong>Budget:</strong></td><td style="padding: 6px 0; color: #10b981;">${params.budget ? `$${escapeHtml(params.budget)}` : "Not provided"}</td></tr>
       </table>
     </div>
 
     ${params.message ? `
     <div style="background-color: #1e293b; padding: 14px; border-radius: 8px; margin: 16px 0;">
       <p style="margin: 0; font-size: 13px; color: #94a3b8;"><strong>Client Notes:</strong></p>
-      <p style="margin: 6px 0 0 0; font-size: 13px; color: #e2e8f0; white-space: pre-wrap;">${params.message}</p>
+      <p style="margin: 6px 0 0 0; font-size: 13px; color: #e2e8f0; white-space: pre-wrap;">${escapeHtml(params.message)}</p>
     </div>` : ""}
 
     <p style="text-align: center; margin: 24px 0;">
@@ -581,32 +582,32 @@ export function renderGigAvailabilityRequestEmail(params: {
 
   const innerHtml = `
     <h2>New Gig Announced: RSVP Required</h2>
-    <p>Hey <strong>${musicianName}</strong>,</p>
+    <p>Hey <strong>${escapeHtml(musicianName)}</strong>,</p>
     <p>A new performance has been added to our schedule. Please log in to the Musician Portal and mark your availability (<strong>Attending / In</strong>, or <strong>Declined / Out</strong>) so our section leaders and gig managers can balance lead, rhythm, and low brass parts.</p>
 
     <div style="background-color: #1e293b; border: 1px solid #334155; padding: 18px; border-radius: 8px; margin: 18px 0;">
-      <h3 style="margin: 0 0 12px 0; color: #f59e0b; font-size: 16px;">${params.gigTitle}</h3>
+      <h3 style="margin: 0 0 12px 0; color: #f59e0b; font-size: 16px;">${escapeHtml(params.gigTitle)}</h3>
       <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
         <tr style="border-bottom: 1px solid #334155;">
           <td style="padding: 8px 0; color: #94a3b8; width: 140px;"><strong>Date:</strong></td>
-          <td style="padding: 8px 0; color: #f8fafc; font-weight: bold;">${params.date}</td>
+          <td style="padding: 8px 0; color: #f8fafc; font-weight: bold;">${escapeHtml(params.date)}</td>
         </tr>
         <tr style="border-bottom: 1px solid #334155;">
           <td style="padding: 8px 0; color: #94a3b8;"><strong>Call Time:</strong></td>
-          <td style="padding: 8px 0; color: #f59e0b; font-weight: bold;">${params.callTime || "TBD"}</td>
+          <td style="padding: 8px 0; color: #f59e0b; font-weight: bold;">${escapeHtml(params.callTime || "TBD")}</td>
         </tr>
         <tr style="border-bottom: 1px solid #334155;">
           <td style="padding: 8px 0; color: #94a3b8;"><strong>Downbeat / Step-Off:</strong></td>
-          <td style="padding: 8px 0; color: #10b981; font-weight: bold;">${params.downbeat || "TBD"}</td>
+          <td style="padding: 8px 0; color: #10b981; font-weight: bold;">${escapeHtml(params.downbeat || "TBD")}</td>
         </tr>
         <tr style="border-bottom: 1px solid #334155;">
           <td style="padding: 8px 0; color: #94a3b8;"><strong>Venue:</strong></td>
-          <td style="padding: 8px 0; color: #f8fafc;">${params.venue || "TBD"}</td>
+          <td style="padding: 8px 0; color: #f8fafc;">${escapeHtml(params.venue || "TBD")}</td>
         </tr>
         ${params.address ? `
         <tr style="border-bottom: 1px solid #334155;">
           <td style="padding: 8px 0; color: #94a3b8;"><strong>Staging / Address:</strong></td>
-          <td style="padding: 8px 0; color: #cbd5e1;">${params.address}</td>
+          <td style="padding: 8px 0; color: #cbd5e1;">${escapeHtml(params.address)}</td>
         </tr>` : ""}
       </table>
     </div>
@@ -614,7 +615,7 @@ export function renderGigAvailabilityRequestEmail(params: {
     ${params.notes ? `
     <div style="background-color: #1e293b; padding: 14px; border-radius: 8px; margin: 16px 0; border-left: 4px solid #a855f7;">
       <p style="margin: 0; font-size: 13px; color: #a855f7;"><strong>Performance Notes:</strong></p>
-      <p style="margin: 4px 0 0 0; font-size: 13px; color: #e2e8f0;">${params.notes}</p>
+      <p style="margin: 4px 0 0 0; font-size: 13px; color: #e2e8f0;">${escapeHtml(params.notes)}</p>
     </div>` : ""}
 
     <p style="text-align: center; margin: 26px 0;">
@@ -658,33 +659,33 @@ export function renderGigConfirmedEmail(params: {
   const innerHtml = `
     <div style="background-color: rgba(16, 185, 129, 0.1); border: 2px solid #10b981; padding: 14px; border-radius: 8px; margin-bottom: 20px;">
       <h2 style="margin: 0 0 4px 0; color: #10b981; font-size: 18px;">🎉 Performance Confirmed!</h2>
-      <p style="margin: 0; font-size: 13px; color: #a7f3d0;"><strong>${params.gigTitle}</strong> on <strong>${params.date}</strong> is officially locked in.</p>
+      <p style="margin: 0; font-size: 13px; color: #a7f3d0;"><strong>${escapeHtml(params.gigTitle)}</strong> on <strong>${escapeHtml(params.date)}</strong> is officially locked in.</p>
     </div>
 
-    <p>Hey <strong>${musicianName}</strong>,</p>
+    <p>Hey <strong>${escapeHtml(musicianName)}</strong>,</p>
     <p>You are receiving this confirmation because you marked your availability as <strong>attending (in)</strong> or <strong>probable</strong> for this performance. All upcoming call sheet revisions, logistics changes, and tunes will be dispatched to this confirmed roster.</p>
 
     <div style="background-color: #1e293b; border: 1px solid #334155; padding: 18px; border-radius: 8px; margin: 18px 0;">
       <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
         <tr style="border-bottom: 1px solid #334155;">
           <td style="padding: 8px 0; color: #94a3b8; width: 140px;"><strong>Date:</strong></td>
-          <td style="padding: 8px 0; color: #f8fafc; font-weight: bold;">${params.date}</td>
+          <td style="padding: 8px 0; color: #f8fafc; font-weight: bold;">${escapeHtml(params.date)}</td>
         </tr>
         <tr style="border-bottom: 1px solid #334155;">
           <td style="padding: 8px 0; color: #94a3b8;"><strong>Musician Call Time:</strong></td>
-          <td style="padding: 8px 0; color: #f59e0b; font-weight: bold; font-size: 15px;">${params.callTime || "TBD"}</td>
+          <td style="padding: 8px 0; color: #f59e0b; font-weight: bold; font-size: 15px;">${escapeHtml(params.callTime || "TBD")}</td>
         </tr>
         <tr style="border-bottom: 1px solid #334155;">
           <td style="padding: 8px 0; color: #94a3b8;"><strong>Downbeat / Step-Off:</strong></td>
-          <td style="padding: 8px 0; color: #10b981; font-weight: bold;">${params.downbeat || "TBD"}</td>
+          <td style="padding: 8px 0; color: #10b981; font-weight: bold;">${escapeHtml(params.downbeat || "TBD")}</td>
         </tr>
         <tr style="border-bottom: 1px solid #334155;">
           <td style="padding: 8px 0; color: #94a3b8;"><strong>Venue:</strong></td>
-          <td style="padding: 8px 0; color: #f8fafc;">${params.venue || "TBD"}</td>
+          <td style="padding: 8px 0; color: #f8fafc;">${escapeHtml(params.venue || "TBD")}</td>
         </tr>
         <tr style="border-bottom: 1px solid #334155;">
           <td style="padding: 8px 0; color: #94a3b8;"><strong>Staging / Address:</strong></td>
-          <td style="padding: 8px 0; color: #cbd5e1;">${params.address || "See portal for GPS coordinates"}</td>
+          <td style="padding: 8px 0; color: #cbd5e1;">${escapeHtml(params.address || "See portal for GPS coordinates")}</td>
         </tr>
       </table>
     </div>
@@ -692,13 +693,13 @@ export function renderGigConfirmedEmail(params: {
     ${params.attire ? `
     <div style="background-color: #1e293b; padding: 14px; border-radius: 8px; margin: 16px 0; border-left: 4px solid #f59e0b;">
       <p style="margin: 0; font-size: 13px; color: #f59e0b;"><strong>Attire Guidelines:</strong></p>
-      <p style="margin: 4px 0 0 0; font-size: 13px; color: #cbd5e1;">${params.attire}</p>
+      <p style="margin: 4px 0 0 0; font-size: 13px; color: #cbd5e1;">${escapeHtml(params.attire)}</p>
     </div>` : ""}
 
     ${params.notes ? `
     <div style="background-color: #1e293b; padding: 14px; border-radius: 8px; margin: 16px 0;">
       <p style="margin: 0; font-size: 13px; color: #94a3b8;"><strong>Logistics Notes:</strong></p>
-      <p style="margin: 4px 0 0 0; font-size: 13px; color: #e2e8f0;">${params.notes}</p>
+      <p style="margin: 4px 0 0 0; font-size: 13px; color: #e2e8f0;">${escapeHtml(params.notes)}</p>
     </div>` : ""}
 
     <p style="text-align: center; margin: 26px 0;">
@@ -734,26 +735,26 @@ export function renderGigCancellationEmail(params: {
   const innerHtml = `
     <div style="background-color: rgba(244, 63, 94, 0.1); border: 2px solid #f43f5e; padding: 16px; border-radius: 8px; margin-bottom: 20px;">
       <h2 style="margin: 0 0 6px 0; color: #f43f5e; font-size: 18px;">🚫 Performance Cancelled</h2>
-      <p style="margin: 0; font-size: 13px; color: #fecdd3;">The scheduled appearance for <strong>${params.gigTitle}</strong> on <strong>${params.date}</strong> has been cancelled and called off.</p>
+      <p style="margin: 0; font-size: 13px; color: #fecdd3;">The scheduled appearance for <strong>${escapeHtml(params.gigTitle)}</strong> on <strong>${escapeHtml(params.date)}</strong> has been cancelled and called off.</p>
     </div>
 
-    <p>Hey <strong>${musicianName}</strong>,</p>
+    <p>Hey <strong>${escapeHtml(musicianName)}</strong>,</p>
     <p>Please note on your calendar that this previously confirmed performance will no longer take place. You are receiving this notification because you were on the active roster for this gig.</p>
 
     <div style="background-color: #1e293b; border: 1px solid #334155; padding: 18px; border-radius: 8px; margin: 18px 0;">
       <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
         <tr style="border-bottom: 1px solid #334155;">
           <td style="padding: 8px 0; color: #94a3b8; width: 140px;"><strong>Performance:</strong></td>
-          <td style="padding: 8px 0; color: #f8fafc; font-weight: bold;">${params.gigTitle}</td>
+          <td style="padding: 8px 0; color: #f8fafc; font-weight: bold;">${escapeHtml(params.gigTitle)}</td>
         </tr>
         <tr style="border-bottom: 1px solid #334155;">
           <td style="padding: 8px 0; color: #94a3b8;"><strong>Original Date:</strong></td>
-          <td style="padding: 8px 0; color: #f8fafc;">${params.date}</td>
+          <td style="padding: 8px 0; color: #f8fafc;">${escapeHtml(params.date)}</td>
         </tr>
         ${params.venue ? `
         <tr style="border-bottom: 1px solid #334155;">
           <td style="padding: 8px 0; color: #94a3b8;"><strong>Venue / Location:</strong></td>
-          <td style="padding: 8px 0; color: #cbd5e1;">${params.venue}</td>
+          <td style="padding: 8px 0; color: #cbd5e1;">${escapeHtml(params.venue)}</td>
         </tr>` : ""}
         <tr>
           <td style="padding: 8px 0; color: #94a3b8;"><strong>Status:</strong></td>
@@ -765,7 +766,7 @@ export function renderGigCancellationEmail(params: {
     ${params.reason ? `
     <div style="background-color: #1e293b; padding: 14px; border-radius: 8px; margin: 16px 0; border-left: 4px solid #f43f5e;">
       <p style="margin: 0; font-size: 13px; color: #f43f5e;"><strong>Reason / Organizer Note:</strong></p>
-      <p style="margin: 4px 0 0 0; font-size: 13px; color: #e2e8f0;">${params.reason}</p>
+      <p style="margin: 4px 0 0 0; font-size: 13px; color: #e2e8f0;">${escapeHtml(params.reason)}</p>
     </div>` : ""}
 
     <p style="text-align: center; margin: 26px 0;">

@@ -82,6 +82,19 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == uid;
     }
 
+    function isBoundedString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isOptionalBoundedString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isSafeInviteRoles() {
+      let roles = request.resource.data.get('roles', ['member']);
+      return roles is list && roles.size() <= 2 && roles.hasOnly(['member', 'guest']);
+    }
+
     function addsOrRemovesOnlyMe(field) {
       let before = resource.data.get(field, []).toSet();
       let after = request.resource.data.get(field, []).toSet();
@@ -123,10 +136,11 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow read: if isMember() || (isSignedIn() && request.auth.uid == userId);
+      allow read: if isMember() || isSelf(userId);
       allow create: if canManageRoster()
         || (isSignedIn() && request.auth.uid == userId && isProfileFromInvite());
-      allow update: if canManageRoster()
+      allow update: if isAdmin()
+        || (canManageRoster() && !changedKeys().hasAny(['roles', 'role']))
         || (isSignedIn() && request.auth.uid == userId
             && !changedKeys().hasAny(['roles', 'role', 'uid', 'claimedInviteToken'])
             && isAllowedSelfStatusChange())
@@ -149,7 +163,10 @@ service cloud.firestore {
         || (isSignedIn()
             && request.auth.token.get('email_verified', false) == true
             && resource.data.email == request.auth.token.email.lower());
-      allow create: if canManageRoster() || hasAnyRole(['section_leader', 'gig_manager']);
+      allow create: if isAdmin()
+        || ((canManageRoster() || hasAnyRole(['section_leader', 'gig_manager']))
+            && isSafeInviteRoles()
+            && request.resource.data.get('role', 'member') == 'member');
       allow update: if canManageRoster()
         || (isSignedIn()
             && changedKeys().hasOnly(['status', 'claimedAt', 'claimedByUid'])
@@ -195,7 +212,9 @@ service cloud.firestore {
         || (hasAnyRole(['treasurer'])
             && changedKeys().hasOnly(['isSettled', 'settlementDetails', 'updatedAt']))
         || (isMember()
-            && changedKeys().hasOnly(['debrief', 'isDebriefPublic', 'debriefUpdatedAt', 'debriefUpdatedBy', 'debriefUpdatedByName', 'updatedAt']));
+            && changedKeys().hasOnly(['debrief', 'debriefUpdatedAt', 'debriefUpdatedBy', 'debriefUpdatedByName', 'updatedAt'])
+            && isOptionalBoundedString(request.resource.data, 'debrief', 5000)
+            && request.resource.data.get('debriefUpdatedBy', '') == request.auth.uid);
 
       match /rsvps/{userId} {
         allow read: if isMember();
@@ -239,7 +258,7 @@ service cloud.firestore {
     }
 
     match /contacts/{contactId} {
-      allow read: if isMember();
+      allow read: if hasAnyRole(['gig_manager']);
       allow write: if hasAnyRole(['gig_manager']);
     }
 
@@ -298,18 +317,21 @@ service cloud.firestore {
     }
 
     match /inquiries/{inquiryId} {
-      allow create: if request.resource.data.clientName is string &&
-                    request.resource.data.email is string &&
-                    request.resource.data.date is string;
-      allow read: if isMember();
+      allow create: if request.resource.data.get('status', 'new') == 'new' &&
+                    isBoundedString(request.resource.data.clientName, 120) &&
+                    isBoundedString(request.resource.data.email, 200) &&
+                    isBoundedString(request.resource.data.date, 64) &&
+                    isOptionalBoundedString(request.resource.data, 'message', 3000);
+      allow read: if hasAnyRole(['gig_manager']);
       allow update, delete: if hasAnyRole(['gig_manager']);
     }
 
     match /booking_leads/{leadId} {
-      allow create: if request.resource.data.clientName is string &&
-                    request.resource.data.email is string &&
-                    request.resource.data.date is string;
-      allow read: if isMember();
+      allow create: if request.resource.data.get('status', 'new') == 'new' &&
+                    isBoundedString(request.resource.data.clientName, 120) &&
+                    isBoundedString(request.resource.data.email, 200) &&
+                    isBoundedString(request.resource.data.date, 64);
+      allow read: if hasAnyRole(['gig_manager']);
       allow update, delete: if hasAnyRole(['gig_manager']);
     }
 
@@ -328,32 +350,35 @@ service cloud.firestore {
     }
 
     match /testimonials/{testimonialId} {
-      allow create: if request.resource.data.authorName is string &&
-                    request.resource.data.email is string &&
-                    request.resource.data.quote is string &&
+      allow create: if isBoundedString(request.resource.data.authorName, 120) &&
+                    isBoundedString(request.resource.data.email, 200) &&
+                    isBoundedString(request.resource.data.quote, 2000) &&
                     (request.resource.data.status == 'pending' || hasAnyRole(['web_manager', 'community_manager']));
-      allow read: if isMember();
+      allow read: if hasAnyRole(['web_manager', 'community_manager']);
       allow update, delete: if hasAnyRole(['web_manager', 'community_manager']);
     }
 
     match /auditions/{auditionId} {
-      allow create: if request.resource.data.name is string &&
-                    request.resource.data.email is string &&
-                    request.resource.data.primaryInstrument is string;
-      allow read: if isMember();
+      allow create: if request.resource.data.get('status', 'new') == 'new' &&
+                    isBoundedString(request.resource.data.name, 120) &&
+                    isBoundedString(request.resource.data.email, 200) &&
+                    isBoundedString(request.resource.data.primaryInstrument, 120);
+      allow read: if hasAnyRole(['membership_manager', 'gig_manager', 'section_leader']);
       allow update, delete: if hasAnyRole(['membership_manager', 'gig_manager', 'section_leader']);
     }
 
     match /contact_messages/{messageId} {
-      allow create: if request.resource.data.name is string &&
-                    request.resource.data.email is string &&
-                    request.resource.data.message is string;
-      allow read: if isMember();
+      allow create: if request.resource.data.get('status', 'new') == 'new' &&
+                    isBoundedString(request.resource.data.name, 120) &&
+                    isBoundedString(request.resource.data.email, 200) &&
+                    isBoundedString(request.resource.data.message, 3000);
+      allow read: if hasAnyRole(['web_manager', 'community_manager', 'gig_manager']);
       allow update, delete: if hasAnyRole(['web_manager', 'community_manager', 'gig_manager']);
     }
 
     match /reimbursements/{reimbursementId} {
-      allow read: if isMember();
+      allow read: if hasAnyRole(['treasurer'])
+        || (isMember() && (resource.data.get('applicantUid', '') == request.auth.uid || resource.data.get('submittedByUid', '') == request.auth.uid));
       allow create: if hasAnyRole(['treasurer'])
         || (isMember()
             && request.resource.data.applicantUid == request.auth.uid
@@ -375,7 +400,7 @@ service cloud.firestore {
     }
 
     match /transactions/{transactionId} {
-      allow read: if isMember();
+      allow read: if hasAnyRole(['treasurer']);
       allow write: if hasAnyRole(['treasurer']);
     }
 
@@ -395,18 +420,18 @@ service cloud.firestore {
     }
 
     match /gig_ledgers/{ledgerId} {
-      allow read: if isMember();
+      allow read: if hasAnyRole(['treasurer']);
       allow write: if hasAnyRole(['treasurer']);
     }
 
     match /email_logs/{logId} {
-      allow read: if isMember();
+      allow read: if canDispatchBroadcasts();
       allow create: if canDispatchBroadcasts();
       allow update, delete: if isAdmin();
     }
 
     match /notification_logs/{logId} {
-      allow read: if isMember();
+      allow read: if canDispatchBroadcasts();
       allow create: if canDispatchBroadcasts();
       allow update, delete: if isAdmin();
     }

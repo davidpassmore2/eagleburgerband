@@ -6,6 +6,29 @@ import { sendTransactionalEmail, getDeliverabilityConfig } from "@/lib/email/res
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+// Lightweight per-IP / per-email cooldown to limit unauthenticated relay abuse
+const RATE_WINDOW_MS = 1000 * 60 * 5; // 5 minutes
+const MAX_PER_IP = 5;
+const MAX_PER_EMAIL = 2;
+const ipHits = new Map<string, number[]>();
+const emailHits = new Map<string, number[]>();
+
+function isRateLimited(store: Map<string, number[]>, key: string, max: number): boolean {
+  const now = Date.now();
+  const recent = (store.get(key) || []).filter((t) => now - t < RATE_WINDOW_MS);
+  if (recent.length >= max) {
+    store.set(key, recent);
+    return true;
+  }
+  recent.push(now);
+  store.set(key, recent);
+  if (store.size > 1000) {
+    const oldestKey = store.keys().next().value;
+    if (oldestKey) store.delete(oldestKey);
+  }
+  return false;
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
@@ -28,6 +51,21 @@ export async function POST(req: NextRequest) {
       message,
       phone,
     } = parsed.data;
+
+    const ip =
+      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      req.headers.get("x-real-ip")?.trim() ||
+      "unknown";
+    const normalizedEmail = clientEmail.trim().toLowerCase();
+    if (
+      isRateLimited(ipHits, ip, MAX_PER_IP) ||
+      isRateLimited(emailHits, normalizedEmail, MAX_PER_EMAIL)
+    ) {
+      return NextResponse.json(
+        { error: "Too many booking receipt requests. Please wait a few minutes and try again." },
+        { status: 429 }
+      );
+    }
 
     const origin = req.headers.get("origin") || req.nextUrl?.origin;
     const config = getDeliverabilityConfig(origin);
@@ -100,9 +138,8 @@ export async function POST(req: NextRequest) {
       },
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : String(err);
     console.error("Booking receipt dispatch error:", err);
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json({ error: "Failed to process booking receipt." }, { status: 500 });
   }
 }
 

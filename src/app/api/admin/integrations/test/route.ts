@@ -3,6 +3,7 @@ import { sendTransactionalEmail } from "@/lib/email/resend";
 import { requireCaller } from "@/lib/auth/serverAuth";
 import { getDocument } from "@/lib/firebase/serverFirestore";
 import { CloudinaryConfigSchema } from "@/lib/schema/integrationConfig";
+import { escapeHtml, isAllowedWebhookUrl } from "@/lib/security/escapeHtml";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,8 +31,8 @@ export async function POST(req: NextRequest) {
             <h2 style="color: #facc15; margin-top: 0;">🎺 Integration Deliverability Test</h2>
             <p>This is an automated test verifying the transactional email connection for the <strong>Eagleburger Band Musician Portal</strong>.</p>
             <div style="background: #1e293b; padding: 12px 16px; border-radius: 8px; font-family: monospace; font-size: 13px; margin: 16px 0;">
-              Timestamp: ${new Date().toISOString()}<br/>
-              Target: ${target}
+              Timestamp: ${escapeHtml(new Date().toISOString())}<br/>
+              Target: ${escapeHtml(target)}
             </div>
             <p style="font-size: 12px; color: #94a3b8; margin-bottom: 0;">Eagleburger Band Web Operations</p>
           </div>
@@ -60,6 +61,16 @@ export async function POST(req: NextRequest) {
         });
       }
 
+      if (!isAllowedWebhookUrl(webhookUrl)) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Webhook URL must be a valid HTTPS Slack (hooks.slack.com/services/...) or Discord (discord.com/api/webhooks/...) URL.",
+          },
+          { status: 400 }
+        );
+      }
+
       const testPayload = {
         text: `🎺 *Eagleburger Band Integrations Test*\nStatus: Connected & Operational\nTimestamp: \`${new Date().toISOString()}\``,
       };
@@ -68,14 +79,14 @@ export async function POST(req: NextRequest) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(testPayload),
+        redirect: "manual",
         signal: AbortSignal.timeout(5000),
       });
 
       if (!res.ok) {
-        const text = await res.text();
         return NextResponse.json({
           success: false,
-          error: `Webhook server responded with HTTP ${res.status}: ${text}`,
+          error: `Webhook server responded with HTTP ${res.status}.`,
         });
       }
 
@@ -146,8 +157,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ error: `Unknown test action: ${action}` }, { status: 400 });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : String(err);
     console.error("Test integration error:", err);
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    return NextResponse.json({ success: false, error: "Internal server error while testing integration." }, { status: 500 });
   }
 }

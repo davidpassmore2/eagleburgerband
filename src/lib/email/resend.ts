@@ -35,22 +35,26 @@ export function getDeliverabilityConfig(reqOrigin?: string | null) {
   const hasKey = Boolean(apiKey && apiKey.length > 0);
   const isMockMode = isEmulator || !hasKey;
 
-  // Resolve canonical application base URL:
-  // 1. Explicitly configured NEXT_PUBLIC_APP_URL (if not default localhost)
-  // 2. Caller request origin (e.g. https://beta.eagleburgerband.com)
-  // 3. Vercel production domain (VERCEL_PROJECT_PRODUCTION_URL)
-  // 4. Vercel deployment preview domain (VERCEL_URL)
-  // 5. Localhost fallback
+  // Resolve canonical application base URL strictly from trusted server config
+  // or allowlisted origins (never trust arbitrary caller Origin headers).
+  const ALLOWED_ORIGINS = new Set([
+    "https://eagleburgerband.com",
+    "https://www.eagleburgerband.com",
+    "https://beta.eagleburgerband.com",
+    "https://eagleburgerband.org",
+    "https://www.eagleburgerband.org",
+    "http://localhost:3000",
+  ]);
   let appUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
   if (!appUrl || appUrl === "http://localhost:3000") {
-    if (reqOrigin && reqOrigin.startsWith("http")) {
-      appUrl = reqOrigin;
+    if (reqOrigin && ALLOWED_ORIGINS.has(reqOrigin.replace(/\/+$/, ""))) {
+      appUrl = reqOrigin.replace(/\/+$/, "");
     } else if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
       appUrl = `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
     } else if (process.env.VERCEL_URL) {
       appUrl = `https://${process.env.VERCEL_URL}`;
     } else {
-      appUrl = "http://localhost:3000";
+      appUrl = "https://eagleburgerband.com";
     }
   }
 

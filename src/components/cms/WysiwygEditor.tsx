@@ -72,8 +72,9 @@ export function WysiwygEditor({
   // Sync incoming value to visual canvas when not focused or on initial load
   useEffect(() => {
     if (editorRef.current && mode === "visual") {
-      if (editorRef.current.innerHTML !== value) {
-        editorRef.current.innerHTML = value || "";
+      const cleanValue = sanitizeHtml(value || "");
+      if (editorRef.current.innerHTML !== cleanValue) {
+        editorRef.current.innerHTML = cleanValue;
       }
     }
   }, [value, mode]);
@@ -83,7 +84,7 @@ export function WysiwygEditor({
       setRawHtml(editorRef.current?.innerHTML || value);
     } else {
       if (editorRef.current) {
-        editorRef.current.innerHTML = rawHtml || value;
+        editorRef.current.innerHTML = sanitizeHtml(rawHtml || value || "");
       }
     }
     setMode(newMode);

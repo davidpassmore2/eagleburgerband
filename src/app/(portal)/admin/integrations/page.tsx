@@ -270,7 +270,7 @@ NEXT_PUBLIC_APP_URL="http://localhost:3000"`;
 # Eagleburger Band - Beta / Staging Environment Configuration
 # ==============================================================================
 
-NEXT_PUBLIC_FIREBASE_API_KEY=AIzaSyBCam5uvZAVeIllmOGrxuZ7ZbEdRH_SdEw
+NEXT_PUBLIC_FIREBASE_API_KEY=<YOUR_FIREBASE_API_KEY>
 NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=eagleburger-band-beta.firebaseapp.com
 NEXT_PUBLIC_FIREBASE_PROJECT_ID=eagleburger-band-beta
 NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=eagleburger-band-beta.firebasestorage.app

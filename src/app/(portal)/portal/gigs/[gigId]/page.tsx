@@ -373,18 +373,17 @@ export default function MusicianGigDetailPage() {
     if (!profile?.uid || !gigId) return;
     setIsSavingDebrief(true);
     try {
-      await setDoc(
-        doc(db, "gigs", gigId),
-        {
-          debrief: debriefDraft.trim(),
-          isDebriefPublic: isDebriefPublicDraft,
-          debriefUpdatedAt: new Date().toISOString(),
-          debriefUpdatedBy: profile.uid,
-          debriefUpdatedByName: profile.displayName || profile.realName || "Musician",
-          updatedAt: new Date().toISOString(),
-        },
-        { merge: true }
-      );
+      const debriefPayload: Record<string, unknown> = {
+        debrief: debriefDraft.trim(),
+        debriefUpdatedAt: new Date().toISOString(),
+        debriefUpdatedBy: profile.uid,
+        debriefUpdatedByName: profile.displayName || profile.realName || "Musician",
+        updatedAt: new Date().toISOString(),
+      };
+      if (canManage) {
+        debriefPayload.isDebriefPublic = isDebriefPublicDraft;
+      }
+      await setDoc(doc(db, "gigs", gigId), debriefPayload, { merge: true });
       setIsEditingDebrief(false);
       toast.success("Post-gig debrief saved!");
     } catch (err) {

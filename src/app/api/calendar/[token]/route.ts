@@ -20,17 +20,23 @@ export async function GET(
     const matchingUsers = await findDocuments("users", "calendarToken", token);
 
     if (matchingUsers.length === 0) {
-      console.warn(`[Calendar API] No user found with token: ${token}`);
-      return new NextResponse(`Calendar feed not found for token: ${token}`, { status: 404 });
+      console.warn("[Calendar API] No user found for requested calendar feed token.");
+      return new NextResponse("Calendar feed not found.", { status: 404 });
     }
 
     const userDoc = matchingUsers[0];
     const userData: DocumentData = userDoc.data;
     const uid = userDoc.id;
-    const performerName = userData.displayName || userData.name || "Performer";
+    const rawPerformerName = String(userData.displayName || userData.name || "Performer");
+    const performerName = rawPerformerName.replace(/[\r\n]+/g, " ").trim() || "Performer";
+    const safeFilenameSlug =
+      performerName
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "") || "performer";
 
     const mode = req.nextUrl.searchParams.get("mode") || "mine";
-    const origin = req.nextUrl.origin || "https://eagleburgerband.com";
+    const origin = (process.env.NEXT_PUBLIC_APP_URL || "https://eagleburgerband.com").replace(/\/+$/, "");
 
     // 2. Fetch all gigs
     const gigs = await listDocuments("gigs");
@@ -108,7 +114,7 @@ export async function GET(
       "PRODID:-//Eagleburger Band//Gig Dispatch System//EN",
       "CALSCALE:GREGORIAN",
       "METHOD:PUBLISH",
-      `X-WR-CALNAME:${calName}`,
+      `X-WR-CALNAME:${escapeIcalText(calName)}`,
       "X-WR-TIMEZONE:America/New_York",
       ...eventsIcal,
       "END:VCALENDAR",
@@ -118,7 +124,7 @@ export async function GET(
       status: 200,
       headers: {
         "Content-Type": "text/calendar; charset=utf-8",
-        "Content-Disposition": `attachment; filename="eagleburger-${performerName.toLowerCase().replace(/\s+/g, "-")}.ics"`,
+        "Content-Disposition": `attachment; filename="eagleburger-${safeFilenameSlug}.ics"`,
         "Cache-Control": "no-cache, no-store, max-age=0, must-revalidate",
       },
     });

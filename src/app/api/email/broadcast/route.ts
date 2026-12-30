@@ -5,6 +5,7 @@ import { sendTransactionalEmail } from "@/lib/email/resend";
 import { logDispatchExecution } from "@/lib/logging/dispatchLogger";
 import { requireCaller } from "@/lib/auth/serverAuth";
 import { EmailTemplateType } from "@/lib/schema/emailLog";
+import DOMPurify from "isomorphic-dompurify";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,9 +42,10 @@ export async function POST(req: NextRequest) {
     const senderName = caller.displayName || "Eagleburger Administrator";
     const senderEmail = caller.email;
 
-    // 2. Wrap the HTML in the band's branded design
-    const brandedHtml = wrapInBrandedEmailHtml(htmlBody, subject);
-    const plainText = htmlBody.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    // 2. Sanitize and wrap the HTML in the band's branded design
+    const sanitizedBody = DOMPurify.sanitize(htmlBody);
+    const brandedHtml = wrapInBrandedEmailHtml(sanitizedBody, subject);
+    const plainText = sanitizedBody.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 
     // 3. Dispatch transactional email
     const result = await sendTransactionalEmail({
@@ -91,9 +93,8 @@ export async function POST(req: NextRequest) {
       messageId: result.messageId,
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : String(err);
     console.error("Broadcast email dispatch error:", err);
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json({ error: "Failed to dispatch broadcast email." }, { status: 500 });
   }
 }
 

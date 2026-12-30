@@ -186,7 +186,7 @@ export default function DynamicPublicCmsPage({
       {jsonLd && (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: jsonLd }}
+          dangerouslySetInnerHTML={{ __html: jsonLd.replace(/</g, "\\u003c") }}
         />
       )}
 

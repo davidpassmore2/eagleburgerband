@@ -9,6 +9,7 @@ const QuerySchema = z.object({
 // Lightweight in-memory cache to respect OSM rate limits (max 1 req/sec) and optimize repeated queries
 const cache = new Map<string, { data: NormalizedAddress; timestamp: number }>();
 const CACHE_TTL_MS = 1000 * 60 * 60; // 1 hour
+const CACHE_MAX_SIZE = 500;
 
 export interface NormalizedAddress {
   name?: string;
@@ -82,13 +83,17 @@ export async function GET(req: NextRequest) {
       fullAddress: data.display_name || "",
     };
 
+    if (cache.size >= CACHE_MAX_SIZE) {
+      const oldestKey = cache.keys().next().value;
+      if (oldestKey) cache.delete(oldestKey);
+    }
     cache.set(cacheKey, { data: normalized, timestamp: Date.now() });
 
     return NextResponse.json(normalized);
   } catch (err) {
     console.error("GET /api/geo/reverse error:", err);
     return NextResponse.json(
-      { error: "Internal geocoding error", message: err instanceof Error ? err.message : String(err) },
+      { error: "Internal geocoding error" },
       { status: 500 }
     );
   }

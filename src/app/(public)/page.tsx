@@ -78,7 +78,7 @@ export default function PublicHomePage() {
       {ogImage && <meta name="twitter:image" content={ogImage} />}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: jsonLd }}
+        dangerouslySetInnerHTML={{ __html: jsonLd.replace(/</g, "\\u003c") }}
       />
 
       {/* Optional Hero Header Image Banner from CMS Studio */}
