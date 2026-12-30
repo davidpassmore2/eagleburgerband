@@ -21,7 +21,7 @@ import {
   MAP_TILE_THEMES,
   getMapTileTheme,
   getMapTileApiKey,
-  appendTileApiKey,
+  buildCartoRasterUrl,
   resolveEffectiveMapTile,
 } from "@/lib/schema/theme";
 import { toast } from "@/lib/context/ToastContext";
@@ -2825,18 +2825,22 @@ export default function ThemeCustomizerPage() {
           {activeTab === "maps" && (() => {
             const activeMapThemeId = theme.mapTileTheme || "osm_standard";
             const cartoApiKey = theme.mapTileApiKeys?.carto || "";
+            const cartoRasterUrl = theme.mapTileApiKeys?.cartoRasterUrl || "";
+            const cartoVectorUrl = theme.mapTileApiKeys?.cartoVectorUrl || "";
             const hasCartoKey = Boolean(cartoApiKey.trim());
+            const hasCustomRaster = Boolean(cartoRasterUrl.trim());
+            const hasCustomVector = Boolean(cartoVectorUrl.trim());
             return (
               <div className="space-y-4">
-                {/* Tile Provider API Keys Card */}
+                {/* Tile Provider API Keys & URLs Card */}
                 <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4 shadow-xl">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
                     <div>
                       <h2 className="text-sm font-bold text-white flex items-center gap-2">
-                        <KeyRound className="w-4 h-4 text-yellow-400" /> Map Tile Provider API Keys
+                        <KeyRound className="w-4 h-4 text-yellow-400" /> CARTO Basemaps Credentials &amp; URLs
                       </h2>
                       <p className="text-[11px] text-slate-400 mt-1">
-                        CartoDB basemaps require a free API key. Paste your key below to unlock live previews and use CartoDB themes across the site.
+                        CartoDB basemaps require a free API key plus optional custom Raster and Vector tile URLs from your CARTO dashboard.
                       </p>
                     </div>
                     <a
@@ -2850,6 +2854,7 @@ export default function ThemeCustomizerPage() {
                     </a>
                   </div>
 
+                  {/* API Key Input */}
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
                       <label htmlFor="carto-api-key" className="text-xs font-bold text-slate-200">
@@ -2874,8 +2879,9 @@ export default function ThemeCustomizerPage() {
                           setTheme((prev) => ({
                             ...prev,
                             mapTileApiKeys: {
-                              ...prev.mapTileApiKeys,
                               carto: e.target.value,
+                              cartoRasterUrl: prev.mapTileApiKeys?.cartoRasterUrl || "",
+                              cartoVectorUrl: prev.mapTileApiKeys?.cartoVectorUrl || "",
                             },
                           }))
                         }
@@ -2892,10 +2898,89 @@ export default function ThemeCustomizerPage() {
                         {showCartoApiKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
                     </div>
+                  </div>
+
+                  {/* Raster Tile URL Input */}
+                  <div className="space-y-1.5 pt-1">
+                    <div className="flex items-center justify-between">
+                      <label htmlFor="carto-raster-url" className="text-xs font-bold text-slate-200">
+                        Raster Tile URL Template
+                      </label>
+                      <span
+                        className={`text-[10px] font-mono uppercase px-2 py-0.5 rounded-full border font-bold ${
+                          hasCustomRaster
+                            ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
+                            : "bg-slate-800 text-slate-400 border-slate-700"
+                        }`}
+                      >
+                        {hasCustomRaster ? "Custom" : "Default"}
+                      </span>
+                    </div>
+                    <input
+                      id="carto-raster-url"
+                      type="text"
+                      value={cartoRasterUrl}
+                      onChange={(e) =>
+                        setTheme((prev) => ({
+                          ...prev,
+                          mapTileApiKeys: {
+                            carto: prev.mapTileApiKeys?.carto || "",
+                            cartoRasterUrl: e.target.value,
+                            cartoVectorUrl: prev.mapTileApiKeys?.cartoVectorUrl || "",
+                          },
+                        }))
+                      }
+                      placeholder="https://{s}.basemaps.cartocdn.com/rastertiles/{style}/{z}/{x}/{y}{r}.png"
+                      autoComplete="off"
+                      className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs font-mono text-white placeholder:text-slate-600 focus:outline-none focus:border-yellow-400"
+                    />
                     <p className="text-[10px] text-slate-500">
-                      This key is sent to visitors&apos; browsers to fetch map tiles (appended as <code className="text-slate-400">?key=...</code>). If your key provider supports referrer/domain restrictions, restrict it to your site domains.
+                      Used by Leaflet for live map rendering. Supports <code className="text-slate-400">{`{s}`}</code>, <code className="text-slate-400">{`{style}`}</code>, <code className="text-slate-400">{`{z}`}</code>, <code className="text-slate-400">{`{x}`}</code>, <code className="text-slate-400">{`{y}`}</code>, <code className="text-slate-400">{`{r}`}</code>, and <code className="text-slate-400">{`{key}`}</code> (or <code className="text-slate-400">?key=...</code> is appended automatically).
                     </p>
                   </div>
+
+                  {/* Vector Tile URL Input */}
+                  <div className="space-y-1.5 pt-1">
+                    <div className="flex items-center justify-between">
+                      <label htmlFor="carto-vector-url" className="text-xs font-bold text-slate-200">
+                        Vector Tile URL Template
+                      </label>
+                      <span
+                        className={`text-[10px] font-mono uppercase px-2 py-0.5 rounded-full border font-bold ${
+                          hasCustomVector
+                            ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
+                            : "bg-slate-800 text-slate-400 border-slate-700"
+                        }`}
+                      >
+                        {hasCustomVector ? "Saved" : "Not Set"}
+                      </span>
+                    </div>
+                    <input
+                      id="carto-vector-url"
+                      type="text"
+                      value={cartoVectorUrl}
+                      onChange={(e) =>
+                        setTheme((prev) => ({
+                          ...prev,
+                          mapTileApiKeys: {
+                            carto: prev.mapTileApiKeys?.carto || "",
+                            cartoRasterUrl: prev.mapTileApiKeys?.cartoRasterUrl || "",
+                            cartoVectorUrl: e.target.value,
+                          },
+                        }))
+                      }
+                      placeholder="https://tiles.basemaps.cartocdn.com/vectortiles/carto.streets/v1/{z}/{x}/{y}.mvt"
+                      autoComplete="off"
+                      className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs font-mono text-white placeholder:text-slate-600 focus:outline-none focus:border-yellow-400"
+                    />
+                    <p className="text-[10px] text-slate-500">
+                      Stored with your brand map config for vector-tile clients. Note: Leaflet uses the Raster URL above for map rendering.
+                    </p>
+                  </div>
+
+                  <p className="text-[10px] text-slate-500 pt-1 border-t border-slate-800/80">
+                    The API key is sent to visitors&apos; browsers to fetch map tiles. If your provider supports domain/referrer restrictions, restrict it to your site domains.
+                  </p>
                 </div>
 
                 {/* Tile Theme Selector Grid */}
@@ -2914,9 +2999,14 @@ export default function ThemeCustomizerPage() {
                       const isSelected = activeMapThemeId === tile.id;
                       const isSaved = (savedTheme?.mapTileTheme || "osm_standard") === tile.id;
                       const tileKey = getMapTileApiKey(tile, theme.mapTileApiKeys);
-                      const needsKey = Boolean(tile.requiresApiKey && !tileKey);
+                      const needsKey = Boolean(tile.requiresApiKey && !tileKey && !hasCustomRaster);
                       const thumbUrl = tile.requiresApiKey
-                        ? appendTileApiKey(tile.previewUrl, tileKey)
+                        ? buildCartoRasterUrl(tile, theme.mapTileApiKeys)
+                            .replace("{s}", tile.subdomains ? tile.subdomains[0] : "a")
+                            .replace("{z}", "13")
+                            .replace("{x}", "2275")
+                            .replace("{y}", "3089")
+                            .replace("{r}", "")
                         : tile.previewUrl;
 
                       return (
@@ -3863,6 +3953,22 @@ export default function ThemeCustomizerPage() {
                             : "Configured"}
                         </span>
                       </div>
+                      {selectedTile.requiresApiKey && (
+                        <>
+                          <div className="flex justify-between py-0.5 border-b border-slate-900 col-span-2">
+                            <span className="text-slate-500">Raster URL:</span>
+                            <span className="font-mono text-slate-300">
+                              {theme.mapTileApiKeys?.cartoRasterUrl?.trim() ? "Custom Template" : "Default CARTO"}
+                            </span>
+                          </div>
+                          <div className="flex justify-between py-0.5 border-b border-slate-900 col-span-2">
+                            <span className="text-slate-500">Vector URL:</span>
+                            <span className="font-mono text-slate-300">
+                              {theme.mapTileApiKeys?.cartoVectorUrl?.trim() ? "Saved" : "Not Set"}
+                            </span>
+                          </div>
+                        </>
+                      )}
                       <div className="flex justify-between py-0.5 col-span-2">
                         <span className="text-slate-500">Applies To:</span>
                         <span className="font-mono text-slate-300">Public Gigs &amp; Portal Rehearsals</span>
