@@ -425,6 +425,7 @@ export default function SetlistStudioPage() {
   };
 
   const handleSaveCategories = async () => {
+    if (!userIsAdmin) return;
     const cleaned = categoryDrafts
       .map((c) => ({ ...c, label: c.label.trim() }))
       .filter((c) => c.label.length > 0);

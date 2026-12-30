@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { doc, updateDoc, collection, getDocs, query, orderBy } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { buildRepertoireAnalytics, normalizeSongTitle, TuneStat, GigData } from "@/lib/repertoire/analytics";
+import { normalizeTuneCategory, TuneCategory, TUNE_CATEGORY_MAP } from "@/lib/schema/tune";
 import { 
   X, 
   Plus, 
@@ -17,6 +18,8 @@ import { toast } from "@/lib/context/ToastContext";
 
 export type SetItem = {
   id: string;
+  songId?: string;
+  tuneId?: string;
   title: string;
   artist?: string;
   keySignature?: string;
@@ -36,6 +39,7 @@ type LibrarySong = {
   artist?: string;
   keySignature?: string;
   driveLink?: string;
+  category: TuneCategory;
 };
 
 type Props = {
@@ -62,7 +66,15 @@ export default function SetlistBuilderModal({ gigId, initialSets = [], isOpen, o
       const snap = await getDocs(query(collection(db, "tunes"), orderBy("title", "asc")));
       const list: LibrarySong[] = [];
       snap.forEach((d) => {
-        list.push({ id: d.id, ...d.data() } as LibrarySong);
+        const data = d.data();
+        list.push({
+          id: d.id,
+          title: data.title || "Untitled Song",
+          artist: data.artist || data.originalArtist || "",
+          keySignature: data.keySignature || data.key || "",
+          driveLink: data.driveLink || "",
+          category: normalizeTuneCategory(data.category, data.status, data.lifecycleStatus),
+        });
       });
       setLibrary(list);
 
@@ -87,6 +99,8 @@ export default function SetlistBuilderModal({ gigId, initialSets = [], isOpen, o
 
     const newItem: SetItem = {
       id: newItemId,
+      songId: song.id,
+      tuneId: song.id,
       title: song.title,
       artist: song.artist || "",
       keySignature: song.keySignature || "",
@@ -128,10 +142,13 @@ export default function SetlistBuilderModal({ gigId, initialSets = [], isOpen, o
     }
   };
 
-  const filteredLibrary = library.filter((s) =>
-    s.title.toLowerCase().includes(searchFilter.toLowerCase()) ||
-    (s.artist && s.artist.toLowerCase().includes(searchFilter.toLowerCase()))
-  );
+  const filteredLibrary = library.filter((s) => {
+    const matchesSearch =
+      s.title.toLowerCase().includes(searchFilter.toLowerCase()) ||
+      (s.artist && s.artist.toLowerCase().includes(searchFilter.toLowerCase())) ||
+      TUNE_CATEGORY_MAP[s.category].label.toLowerCase().includes(searchFilter.toLowerCase());
+    return matchesSearch;
+  });
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
@@ -172,8 +189,11 @@ export default function SetlistBuilderModal({ gigId, initialSets = [], isOpen, o
                     className="bg-slate-900 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between gap-2 hover:border-slate-700 transition"
                   >
                     <div className="min-w-0 space-y-0.5">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="text-xs font-bold text-white truncate">{song.title}</span>
+                        <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.2 rounded border bg-slate-950 text-slate-300 border-slate-700 shrink-0">
+                          {TUNE_CATEGORY_MAP[song.category].label}
+                        </span>
                         {song.keySignature && (
                           <span className="text-[10px] font-mono text-yellow-400 bg-slate-950 px-1.5 py-0.2 rounded border border-slate-800">
                             {song.keySignature}

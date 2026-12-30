@@ -8,7 +8,7 @@ export default function AdminLedgerRedirect() {
   const router = useRouter();
 
   useEffect(() => {
-    router.replace("/admin/finance");
+    router.replace("/portal/finance?tab=ledger");
   }, [router]);
 
   return (

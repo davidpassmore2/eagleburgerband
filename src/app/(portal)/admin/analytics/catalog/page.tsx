@@ -272,7 +272,7 @@ export default function CatalogAnalyticsPage() {
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <Link
-              href="/admin/catalog"
+              href="/portal/library"
               className="p-1 rounded-lg bg-slate-950 border border-slate-800 text-slate-400 hover:text-white transition"
               title="Return to Catalog"
             >

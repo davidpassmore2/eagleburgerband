@@ -650,7 +650,7 @@ export function useManagerTaskQueue(): ManagerTaskQueueResult {
         latestActivityAt: reimbursementQueue.latestActivityAt,
         count,
         itemIds: reimbursementQueue.ids,
-        href: "/portal/reimbursements",
+        href: "/portal/finance?tab=reimbursements",
         priority: "normal",
       });
     }

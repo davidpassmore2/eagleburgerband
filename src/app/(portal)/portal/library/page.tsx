@@ -24,6 +24,7 @@ import {
   TUNE_CATEGORY_MAP,
   normalizeTuneCategory,
   getLegacyStatusForCategory,
+  getLegacyLifecycleForCategory,
   calculateTuneScore,
   CatalogSettingsSchema,
   CategoryDriveFolderUrls,
@@ -539,16 +540,7 @@ export default function UnifiedRepertoireLibraryPage() {
 
       const tuneId = editingTune?.id || `song_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
       const legacyStatus = getLegacyStatusForCategory(formCategory);
-      const legacyLifecycle =
-        formCategory === "a_list"
-          ? "active_rotation"
-          : formCategory === "b_list"
-          ? "in_repertoire"
-          : formCategory === "in_development"
-          ? "in_rehearsal"
-          : formCategory === "on_the_bubble"
-          ? "concept"
-          : "archived";
+      const legacyLifecycle = getLegacyLifecycleForCategory(formCategory);
 
       const payload = {
         id: tuneId,

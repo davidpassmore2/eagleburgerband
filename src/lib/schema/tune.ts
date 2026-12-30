@@ -113,6 +113,23 @@ export function getLegacyStatusForCategory(category: TuneCategory): TuneStatus {
   }
 }
 
+export function getLegacyLifecycleForCategory(
+  category: TuneCategory
+): z.infer<typeof TuneLifecycleEnum> {
+  switch (category) {
+    case "a_list":
+      return "active_rotation";
+    case "b_list":
+      return "in_repertoire";
+    case "in_development":
+      return "in_rehearsal";
+    case "on_the_bubble":
+      return "concept";
+    case "junk_pile":
+      return "archived";
+  }
+}
+
 export const TuneLifecycleEnum = z.enum([
   "concept",
   "in_rehearsal",

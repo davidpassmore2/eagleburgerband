@@ -8,7 +8,7 @@ export default function PortalSectionAttendanceRedirect() {
   const router = useRouter();
 
   useEffect(() => {
-    router.replace("/admin/attendance");
+    router.replace("/admin/gigs");
   }, [router]);
 
   return (
