@@ -61,12 +61,12 @@ export const MAP_TILE_THEMES: MapTileThemeOption[] = [
     name: "CartoDB Dark Matter",
     tone: "Dark",
     description: "Sleek dark-mode map that blends naturally into dark website and portal themes.",
-    url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+    url: "https://{s}.basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}{r}.png",
     attribution:
       '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener noreferrer">CARTO</a>',
     maxZoom: 20,
     subdomains: "abcd",
-    previewUrl: "https://a.basemaps.cartocdn.com/dark_all/13/2275/3089.png",
+    previewUrl: "https://a.basemaps.cartocdn.com/rastertiles/dark_all/13/2275/3089.png",
     requiresApiKey: true,
     apiKeyProvider: "carto",
     cartoStyle: "dark_all",
@@ -93,12 +93,12 @@ export const MAP_TILE_THEMES: MapTileThemeOption[] = [
     name: "CartoDB Positron",
     tone: "Light",
     description: "Minimalist grayscale basemap that keeps focus sharply on your venue marker.",
-    url: "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
+    url: "https://{s}.basemaps.cartocdn.com/rastertiles/light_all/{z}/{x}/{y}{r}.png",
     attribution:
       '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener noreferrer">CARTO</a>',
     maxZoom: 20,
     subdomains: "abcd",
-    previewUrl: "https://a.basemaps.cartocdn.com/light_all/13/2275/3089.png",
+    previewUrl: "https://a.basemaps.cartocdn.com/rastertiles/light_all/13/2275/3089.png",
     requiresApiKey: true,
     apiKeyProvider: "carto",
     cartoStyle: "light_all",
@@ -151,6 +151,48 @@ export function appendTileApiKey(url: string, key: string): string {
   return `${url}${separator}key=${encodeURIComponent(trimmed)}`;
 }
 
+export function isValidRasterTemplate(url: string): boolean {
+  const trimmed = url.trim();
+  if (!trimmed) return true;
+  if (!/^https?:\/\//i.test(trimmed)) return false;
+  if (/\.json(\?|$)/i.test(trimmed) || /\.mvt(\?|$)/i.test(trimmed) || /\.pbf(\?|$)/i.test(trimmed)) {
+    return false;
+  }
+  return trimmed.includes("{z}") && trimmed.includes("{x}") && trimmed.includes("{y}");
+}
+
+export function normalizeCustomCartoRasterUrl(
+  customRaster: string,
+  cartoStyle?: string
+): string | null {
+  let trimmed = customRaster.trim();
+  if (!trimmed) return null;
+  if (!/^https?:\/\//i.test(trimmed)) return null;
+
+  // Reject vector-only URLs pasted into the raster field
+  if (/\.json(\?|$)/i.test(trimmed) || /\.mvt(\?|$)/i.test(trimmed) || /\.pbf(\?|$)/i.test(trimmed)) {
+    return null;
+  }
+
+  // If user pasted a CARTO base URL like "https://basemaps.cartocdn.com/rastertiles",
+  // expand it to a full XYZ tile template automatically.
+  const style = cartoStyle || "voyager";
+  if (/^https?:\/\/([a-d]\.|\{s\}\.)?basemaps\.cartocdn\.com(\/rastertiles)?\/?(\?.*)?$/i.test(trimmed)) {
+    const qIndex = trimmed.indexOf("?");
+    const query = qIndex >= 0 ? trimmed.slice(qIndex) : "";
+    const base = (qIndex >= 0 ? trimmed.slice(0, qIndex) : trimmed).replace(/\/+$/, "");
+    const pathBase = base.endsWith("/rastertiles") ? base : `${base}/rastertiles`;
+    return `${pathBase}/${style}/{z}/{x}/{y}{r}.png${query}`;
+  }
+
+  if (!isValidRasterTemplate(trimmed)) {
+    return null;
+  }
+
+  trimmed = trimmed.replaceAll("{style}", style);
+  return trimmed;
+}
+
 export function buildCartoRasterUrl(
   tile: MapTileThemeOption,
   apiKeys?: Partial<MapTileApiKeys>
@@ -158,12 +200,9 @@ export function buildCartoRasterUrl(
   const customRaster = (apiKeys?.cartoRasterUrl || "").trim();
   const key = (apiKeys?.carto || "").trim();
 
-  if (customRaster) {
-    let resolved = customRaster;
-    if (tile.cartoStyle) {
-      resolved = resolved.replaceAll("{style}", tile.cartoStyle);
-    }
-    return key ? appendTileApiKey(resolved, key) : resolved;
+  const normalizedCustom = normalizeCustomCartoRasterUrl(customRaster, tile.cartoStyle);
+  if (normalizedCustom) {
+    return key ? appendTileApiKey(normalizedCustom, key) : normalizedCustom;
   }
 
   return key ? appendTileApiKey(tile.url, key) : tile.url;

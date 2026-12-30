@@ -22,6 +22,8 @@ import {
   getMapTileTheme,
   getMapTileApiKey,
   buildCartoRasterUrl,
+  isValidRasterTemplate,
+  normalizeCustomCartoRasterUrl,
   resolveEffectiveMapTile,
 } from "@/lib/schema/theme";
 import { toast } from "@/lib/context/ToastContext";
@@ -393,6 +395,7 @@ export default function ThemeCustomizerPage() {
   const [bodyCategoryFilter, setBodyCategoryFilter] = useState<"all" | "sans" | "serif">("all");
   const [simulatedBurstTrigger, setSimulatedBurstTrigger] = useState(0);
   const [showCartoApiKey, setShowCartoApiKey] = useState(false);
+  const [failedTileThumbIds, setFailedTileThumbIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     if (authLoading) return;
@@ -3006,25 +3009,55 @@ export default function ThemeCustomizerPage() {
                           </span>
                         )}
                       </label>
-                      <span
-                        className={`text-[10px] font-mono uppercase px-2 py-0.5 rounded-full border font-bold ${
-                          hasCustomRaster
-                            ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
-                            : "bg-slate-800 text-slate-400 border-slate-700"
-                        }`}
-                      >
-                        {hasCustomRaster ? "Custom" : "Default"}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        {hasCustomRaster && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              updateCartoConfig({ cartoRasterUrl: "" });
+                              setFailedTileThumbIds({});
+                            }}
+                            className="text-[10px] font-bold text-slate-400 hover:text-white underline"
+                          >
+                            Use Default
+                          </button>
+                        )}
+                        <span
+                          className={`text-[10px] font-mono uppercase px-2 py-0.5 rounded-full border font-bold ${
+                            hasCustomRaster
+                              ? normalizeCustomCartoRasterUrl(cartoRasterUrl, "voyager")
+                                ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
+                                : "bg-rose-500/15 text-rose-300 border-rose-500/30"
+                              : "bg-slate-800 text-slate-400 border-slate-700"
+                          }`}
+                        >
+                          {hasCustomRaster
+                            ? normalizeCustomCartoRasterUrl(cartoRasterUrl, "voyager")
+                              ? "Custom"
+                              : "Invalid URL"
+                            : "Default"}
+                        </span>
+                      </div>
                     </div>
                     <input
                       id="carto-raster-url"
                       type="text"
                       value={cartoRasterUrl}
-                      onChange={(e) => updateCartoConfig({ cartoRasterUrl: e.target.value })}
+                      onChange={(e) => {
+                        updateCartoConfig({ cartoRasterUrl: e.target.value });
+                        setFailedTileThumbIds({});
+                      }}
                       placeholder="https://{s}.basemaps.cartocdn.com/rastertiles/{style}/{z}/{x}/{y}{r}.png"
                       autoComplete="off"
                       className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs font-mono text-white placeholder:text-slate-600 focus:outline-none focus:border-yellow-400"
                     />
+                    {hasCustomRaster && !isValidRasterTemplate(cartoRasterUrl) && (
+                      <p className="text-[10px] text-amber-300">
+                        {normalizeCustomCartoRasterUrl(cartoRasterUrl, "voyager")
+                          ? "Base URL detected — automatically expanded with /{style}/{z}/{x}/{y}{r}.png."
+                          : "Missing {z}/{x}/{y} placeholders (or vector URL pasted). Using CARTO default raster URLs instead."}
+                      </p>
+                    )}
                     <p className="text-[10px] text-slate-500">
                       Rendered with Leaflet. Supports <code className="text-slate-400">{`{s}`}</code>, <code className="text-slate-400">{`{style}`}</code>, <code className="text-slate-400">{`{z}`}</code>, <code className="text-slate-400">{`{x}`}</code>, <code className="text-slate-400">{`{y}`}</code>, <code className="text-slate-400">{`{r}`}</code>, and <code className="text-slate-400">{`{key}`}</code> (or <code className="text-slate-400">?key=...</code> is appended automatically).
                     </p>
@@ -3121,11 +3154,27 @@ export default function ThemeCustomizerPage() {
                                   Enter CARTO API key above to preview
                                 </span>
                               </div>
+                            ) : failedTileThumbIds[thumbUrl] ? (
+                              <div className="w-full h-full flex flex-col items-center justify-center gap-1 bg-slate-950/95 text-slate-400 px-3 text-center">
+                                <ShieldAlert className="w-5 h-5 text-rose-400/90" />
+                                <span className="text-[10px] font-semibold text-rose-300">
+                                  Tile preview failed to load
+                                </span>
+                                <span className="text-[9px] text-slate-500 leading-tight">
+                                  Check API key or Raster URL
+                                </span>
+                              </div>
                             ) : (
                               /* eslint-disable-next-line @next/next/no-img-element */
                               <img
+                                key={thumbUrl}
                                 src={thumbUrl}
                                 alt={`${tile.name} preview tile`}
+                                onError={() =>
+                                  setFailedTileThumbIds((prev) =>
+                                    prev[thumbUrl] ? prev : { ...prev, [thumbUrl]: true }
+                                  )
+                                }
                                 className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                                 loading="lazy"
                               />
