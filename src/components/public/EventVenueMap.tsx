@@ -35,8 +35,8 @@ const KNOWN_PITTSBURGH_VENUES: Record<string, [number, number]> = {
   "penn ave": [40.4650, -79.9540],
   "45th": [40.4650, -79.9540],
   "43rd": [40.4705, -79.9602],
-  "butler": [40.4705, -79.9602],
   "lawrenceville": [40.4705, -79.9602],
+  "etna": [40.5026, -79.9489],
   "bloomfield": [40.4633, -79.9482],
   "liberty": [40.4610, -79.9490],
   "cedarville": [40.4610, -79.9490],
@@ -74,6 +74,18 @@ export default function EventVenueMap({
     () => true,
     () => false
   );
+
+  const addressHasCityOrState = /\b(PA|OH|WV|NY|MD|NJ|VA|DC)\b\.?(\s+\d{5})?/i.test(address || "");
+  const effectiveCity =
+    city && !(addressHasCityOrState && city.toLowerCase() === "pittsburgh, pa")
+      ? city
+      : addressHasCityOrState
+      ? ""
+      : city;
+  const displayAddressLine = [address, effectiveCity].filter(Boolean).join(", ");
+  const fullSearchAddress = [venue, address, effectiveCity].filter(Boolean).join(", ");
+  const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullSearchAddress)}`;
+  const appleMapsUrl = `https://maps.apple.com/?q=${encodeURIComponent(fullSearchAddress)}`;
 
   // Determine latitude & longitude using explicit coordinates first,
   // then neighborhood/landmark fallback while still running exact Nominatim lookup.
@@ -172,7 +184,7 @@ export default function EventVenueMap({
         `
         <div style="font-family: sans-serif; padding: 4px; max-width: 220px;">
           <strong style="font-size: 13px; color: #0f172a; display: block; margin-bottom: 2px;">${escapeHtml(venue)}</strong>
-          <span style="font-size: 11px; color: #475569; display: block;">${address ? escapeHtml(address) + ", " : ""}${escapeHtml(city)}</span>
+          <span style="font-size: 11px; color: #475569; display: block;">${escapeHtml(displayAddressLine)}</span>
         </div>
         `
       );
@@ -205,11 +217,12 @@ export default function EventVenueMap({
           .replace(/\bAllegheny County,?\s*/gi, "")
           .replace(/\bUS\b,?\s*/gi, "")
           .trim();
+        const addressHasCityState = /\b(PA|OH|WV|NY|MD|NJ|VA|DC)\b\.?(\s+\d{5})?/i.test(cleanedAddress);
         const queryStr = cleanedAddress
-          ? cleanedAddress.toLowerCase().includes((city || "").toLowerCase())
+          ? !city || addressHasCityState || cleanedAddress.toLowerCase().includes(city.toLowerCase())
             ? cleanedAddress
             : `${cleanedAddress}, ${city}`
-          : `${venue}, ${city}`;
+          : [venue, city].filter(Boolean).join(", ");
         fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(queryStr)}&limit=1`, {
           headers: { "Accept-Language": "en" },
         })
@@ -253,11 +266,7 @@ export default function EventVenueMap({
         mapInstanceRef.current = null;
       }
     };
-  }, [mounted, resolvedLat, resolvedLng, venue, address, city, hasExactCoords]);
-
-  const fullSearchAddress = [venue, address, city].filter(Boolean).join(", ");
-  const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullSearchAddress)}`;
-  const appleMapsUrl = `https://maps.apple.com/?q=${encodeURIComponent(fullSearchAddress)}`;
+    }, [mounted, resolvedLat, resolvedLng, venue, address, city, displayAddressLine, hasExactCoords]);
 
   const handleCopyAddress = () => {
     navigator.clipboard.writeText(fullSearchAddress);
@@ -283,7 +292,7 @@ export default function EventVenueMap({
               {venue}
             </h4>
             <p className="text-xs text-slate-400 font-medium">
-              {address ? `${address}, ` : ""}{city}
+              {displayAddressLine}
             </p>
           </div>
         </div>

@@ -120,20 +120,23 @@ export default function PublicGigDetailPage({
       .then((data) => {
         if (data) {
           const pub = data.publicDetails || {};
-          setGig({
-            id: data.id,
-            date: data.date || "",
-            status: data.status || "confirmed",
-            publicDescription: data.publicDescription || pub.description || "",
-            debrief: data.debrief || "",
-            isDebriefPublic: Boolean(data.isDebriefPublic),
-            debriefUpdatedByName: data.debriefUpdatedByName || "",
-            publicDetails: {
-              title: pub.title || data.title || "Eagleburger Band Appearance",
-              venue: pub.venue || data.venue || "TBA",
-              address: pub.address || pub.venueAddress || data.venueAddress || "",
-              coordinates: pub.coordinates || data.coordinates,
-              city: pub.city || data.city || "Pittsburgh, PA",
+            const resolvedAddress = pub.address || pub.venueAddress || data.venueAddress || "";
+            const hasOwnCityOrState = /\b(PA|OH|WV|NY|MD|NJ|VA|DC)\b\.?(\s+\d{5})?/i.test(resolvedAddress);
+            const resolvedCity = pub.city || data.city || (hasOwnCityOrState ? "" : "Pittsburgh, PA");
+            setGig({
+              id: data.id,
+              date: data.date || "",
+              status: data.status || "confirmed",
+              publicDescription: data.publicDescription || pub.description || "",
+              debrief: data.debrief || "",
+              isDebriefPublic: Boolean(data.isDebriefPublic),
+              debriefUpdatedByName: data.debriefUpdatedByName || "",
+              publicDetails: {
+                title: pub.title || data.title || "Eagleburger Band Appearance",
+                venue: pub.venue || data.venue || "TBA",
+                address: resolvedAddress,
+                coordinates: pub.coordinates || data.coordinates,
+                city: resolvedCity,
               description: pub.description || data.publicDescription || "",
               admission: pub.admission || "Free",
               eventUrl: (pub.eventUrl || pub.facebookEventUrl || "").trim(),
