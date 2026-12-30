@@ -6,6 +6,105 @@ export type PortalColorSchemeId = string;
 export const PortalThemeModeSchema = z.enum(["dark", "light"]);
 export type PortalThemeMode = z.infer<typeof PortalThemeModeSchema>;
 
+export const MapTileThemeIdSchema = z.enum([
+  "osm_standard",
+  "carto_dark",
+  "carto_voyager",
+  "carto_positron",
+  "opentopomap",
+  "osm_hot",
+]);
+export type MapTileThemeId = z.infer<typeof MapTileThemeIdSchema>;
+
+export interface MapTileThemeOption {
+  id: MapTileThemeId;
+  name: string;
+  tone: "Standard" | "Dark" | "Light" | "Terrain";
+  description: string;
+  url: string;
+  attribution: string;
+  maxZoom: number;
+  subdomains?: string;
+  previewUrl: string;
+}
+
+// Tile coords for Downtown Pittsburgh at zoom 13 (x=2275, y=3089)
+export const MAP_TILE_THEMES: MapTileThemeOption[] = [
+  {
+    id: "osm_standard",
+    name: "OSM Standard",
+    tone: "Standard",
+    description: "Classic OpenStreetMap street map with clear labels, parks, and landmarks.",
+    url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+    attribution:
+      '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors',
+    maxZoom: 19,
+    previewUrl: "https://tile.openstreetmap.org/13/2275/3089.png",
+  },
+  {
+    id: "carto_dark",
+    name: "CartoDB Dark Matter",
+    tone: "Dark",
+    description: "Sleek dark-mode map that blends naturally into dark website and portal themes.",
+    url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+    attribution:
+      '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener noreferrer">CARTO</a>',
+    maxZoom: 20,
+    subdomains: "abcd",
+    previewUrl: "https://a.basemaps.cartocdn.com/dark_all/13/2275/3089.png",
+  },
+  {
+    id: "carto_voyager",
+    name: "CartoDB Voyager",
+    tone: "Light",
+    description: "Modern, clean palette with soft color contrast and crisp street typography.",
+    url: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
+    attribution:
+      '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener noreferrer">CARTO</a>',
+    maxZoom: 20,
+    subdomains: "abcd",
+    previewUrl: "https://a.basemaps.cartocdn.com/rastertiles/voyager/13/2275/3089.png",
+  },
+  {
+    id: "carto_positron",
+    name: "CartoDB Positron",
+    tone: "Light",
+    description: "Minimalist grayscale basemap that keeps focus sharply on your venue marker.",
+    url: "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
+    attribution:
+      '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener noreferrer">CARTO</a>',
+    maxZoom: 20,
+    subdomains: "abcd",
+    previewUrl: "https://a.basemaps.cartocdn.com/light_all/13/2275/3089.png",
+  },
+  {
+    id: "opentopomap",
+    name: "OpenTopoMap",
+    tone: "Terrain",
+    description: "Topographic relief map with elevation contours, rivers, and Pittsburgh hills.",
+    url: "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",
+    attribution:
+      'Map data: &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors, <a href="http://viewfinderpanoramas.org" target="_blank" rel="noopener noreferrer">SRTM</a> | Map style: &copy; <a href="https://opentopomap.org" target="_blank" rel="noopener noreferrer">OpenTopoMap</a> (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener noreferrer">CC-BY-SA</a>)',
+    maxZoom: 17,
+    previewUrl: "https://a.tile.opentopomap.org/13/2275/3089.png",
+  },
+  {
+    id: "osm_hot",
+    name: "Humanitarian (HOT)",
+    tone: "Standard",
+    description: "High-contrast warm street map emphasizing buildings, hospitals, and routes.",
+    url: "https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png",
+    attribution:
+      '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors, Tiles style by <a href="https://www.hotosm.org/" target="_blank" rel="noopener noreferrer">Humanitarian OpenStreetMap Team</a>',
+    maxZoom: 19,
+    previewUrl: "https://a.tile.openstreetmap.fr/hot/13/2275/3089.png",
+  },
+];
+
+export function getMapTileTheme(id?: string): MapTileThemeOption {
+  return MAP_TILE_THEMES.find((t) => t.id === id) || MAP_TILE_THEMES[0];
+}
+
 export const ThemeSocialLinksSchema = z.object({
   youtube: z.string().default("https://www.youtube.com/watch?v=v0x-fut30wE"),
   instagram: z.string().default("https://www.instagram.com/eagleburgerband"),
@@ -516,6 +615,9 @@ export const ThemeSchema = z.object({
       variability: 0.5,
     },
   }),
+
+  // Map Tile Theme (used by both public event maps and portal rehearsal map picker)
+  mapTileTheme: MapTileThemeIdSchema.default("osm_standard"),
 
   // Public Marketing Site Scope
   public: ThemeScopeConfigSchema.default(() => ({

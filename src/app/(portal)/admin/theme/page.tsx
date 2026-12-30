@@ -18,6 +18,8 @@ import {
   BubbleEffectConfig,
   BubbleDensity,
   generateComplementaryThemePalette,
+  MAP_TILE_THEMES,
+  getMapTileTheme,
 } from "@/lib/schema/theme";
 import { toast } from "@/lib/context/ToastContext";
 import Link from "next/link";
@@ -50,6 +52,7 @@ import {
   ToggleLeft,
   Eye,
   X,
+  Map as MapIcon,
 } from "lucide-react";
 
 const HEADING_FONT_CONFIG: Record<
@@ -362,7 +365,7 @@ const TEXTURE_CONFIG: Record<
 
 const DEFAULT_THEME: ThemeConfig = ThemeSchema.parse({});
 
-type TabType = "public" | "portal" | "identity" | "effects";
+type TabType = "public" | "portal" | "identity" | "effects" | "maps";
 
 export default function ThemeCustomizerPage() {
   const { profile, loading: authLoading } = useAuth();
@@ -1082,6 +1085,19 @@ export default function ThemeCustomizerPage() {
         >
           <Wand2 className="w-4 h-4" />
           <span>Special Effects</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("maps")}
+          className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition whitespace-nowrap ${
+            activeTab === "maps"
+              ? "border-yellow-400 text-yellow-400 bg-slate-900/50 rounded-t-xl"
+              : "border-transparent text-slate-400 hover:text-white"
+          }`}
+        >
+          <MapIcon className="w-4 h-4" />
+          <span>Map Themes</span>
         </button>
       </div>
 
@@ -2799,6 +2815,100 @@ export default function ThemeCustomizerPage() {
               </div>
             );
           })()}
+
+          {activeTab === "maps" && (() => {
+            const activeMapThemeId = theme.mapTileTheme || "osm_standard";
+            return (
+              <div className="space-y-4">
+                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5 shadow-xl">
+                  <div className="border-b border-slate-800 pb-3">
+                    <h2 className="text-sm font-bold text-white flex items-center gap-2">
+                      <MapIcon className="w-4 h-4 text-yellow-400" /> OpenStreetMap Tile Theme
+                    </h2>
+                    <p className="text-[11px] text-slate-400 mt-1">
+                      Choose a free, no-API-key map style for all venue and rehearsal maps across both the public website and the musician portal.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {MAP_TILE_THEMES.map((tile) => {
+                      const isSelected = activeMapThemeId === tile.id;
+                      const isSaved = (savedTheme?.mapTileTheme || "osm_standard") === tile.id;
+                      return (
+                        <button
+                          key={tile.id}
+                          type="button"
+                          onClick={() =>
+                            setTheme((prev) => ({
+                              ...prev,
+                              mapTileTheme: tile.id,
+                            }))
+                          }
+                          className={`group text-left rounded-xl border overflow-hidden transition flex flex-col ${
+                            isSelected
+                              ? "border-yellow-400 bg-yellow-400/5 ring-1 ring-yellow-400/40 shadow-lg shadow-yellow-400/10"
+                              : "border-slate-800 bg-slate-950/60 hover:border-slate-700 hover:bg-slate-900/80"
+                          }`}
+                        >
+                          {/* Tile Thumbnail Preview */}
+                          <div className="relative h-28 w-full overflow-hidden bg-slate-950 border-b border-slate-800/80">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={tile.previewUrl}
+                              alt={`${tile.name} preview tile`}
+                              className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                              loading="lazy"
+                            />
+                            <div className="absolute top-2 left-2 flex items-center gap-1.5">
+                              <span
+                                className={`text-[9px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full font-bold backdrop-blur-sm border ${
+                                  tile.tone === "Dark"
+                                    ? "bg-slate-950/85 text-slate-200 border-slate-700"
+                                    : tile.tone === "Terrain"
+                                    ? "bg-emerald-950/85 text-emerald-300 border-emerald-700/60"
+                                    : tile.tone === "Light"
+                                    ? "bg-slate-900/80 text-sky-200 border-slate-700"
+                                    : "bg-slate-950/80 text-yellow-300 border-yellow-500/40"
+                                }`}
+                              >
+                                {tile.tone}
+                              </span>
+                            </div>
+                            {isSelected && (
+                              <span className="absolute top-2 right-2 w-6 h-6 rounded-full bg-yellow-400 text-slate-950 flex items-center justify-center shadow-md">
+                                <Check className="w-3.5 h-3.5" />
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="p-3.5 space-y-1.5 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-bold text-white">{tile.name}</span>
+                              {isSaved && (
+                                <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                                  Active
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-slate-400 leading-relaxed">
+                              {tile.description}
+                            </p>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-3.5 flex items-start gap-2.5 text-[11px] text-slate-400">
+                    <Info className="w-4 h-4 text-yellow-400 shrink-0 mt-0.5" />
+                    <p>
+                      All six themes are free and require no API key. Changes apply immediately after clicking <strong className="text-slate-200">Save Brand Settings</strong> and update public event maps as well as the portal rehearsal map picker.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
         </div>
 
         {/* Right Column: Context-Aware Live Preview Simulator */}
@@ -2813,6 +2923,8 @@ export default function ThemeCustomizerPage() {
                   ? "Musician Portal Live Preview"
                   : activeTab === "effects"
                   ? "Special Effects Live Preview"
+                  : activeTab === "maps"
+                  ? "Map Theme Live Preview"
                   : "Brand Identity & Specimen Studio"}
               </span>
               <span className="text-[10px] font-mono text-slate-500">Live Simulator</span>
@@ -3512,6 +3624,105 @@ export default function ThemeCustomizerPage() {
                         <span className="font-mono text-slate-300">
                           Public Fan Site
                         </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {activeTab === "maps" && (() => {
+              const selectedTile = getMapTileTheme(theme.mapTileTheme);
+              const previewTileUrl = (x: number, y: number) =>
+                selectedTile.url
+                  .replace("{s}", selectedTile.subdomains ? selectedTile.subdomains[0] : "a")
+                  .replace("{z}", "13")
+                  .replace("{x}", String(x))
+                  .replace("{y}", String(y))
+                  .replace("{r}", "");
+
+              return (
+                <div className="space-y-4">
+                  {/* Mock Venue Map Card */}
+                  <div className="rounded-xl overflow-hidden border border-slate-800 bg-slate-950 shadow-inner">
+                    <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between bg-slate-950/80">
+                      <div>
+                        <span className="text-[10px] font-mono uppercase tracking-wider text-yellow-400 font-bold block">
+                          Downtown Pittsburgh Preview
+                        </span>
+                        <span className="text-xs font-bold text-white">{selectedTile.name}</span>
+                      </div>
+                      <span className="text-[10px] font-mono text-slate-400 px-2 py-0.5 rounded bg-slate-900 border border-slate-800">
+                        Max Zoom {selectedTile.maxZoom}
+                      </span>
+                    </div>
+
+                    {/* 2x2 Real Tile Grid with Sample Marker */}
+                    <div className="relative h-72 w-full overflow-hidden bg-slate-950">
+                      <div className="grid grid-cols-2 grid-rows-2 w-full h-full">
+                        {[
+                          [2274, 3088],
+                          [2275, 3088],
+                          [2274, 3089],
+                          [2275, 3089],
+                        ].map(([x, y]) => (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img
+                            key={`${selectedTile.id}-${x}-${y}`}
+                            src={previewTileUrl(x, y)}
+                            alt=""
+                            className="w-full h-full object-cover select-none pointer-events-none"
+                          />
+                        ))}
+                      </div>
+
+                      {/* Sample Brass Marker Pin */}
+                      <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                        <div className="relative -translate-y-4">
+                          <div
+                            className="flex items-center justify-center w-9 h-9 border-[3px] shadow-xl"
+                            style={{
+                              background: "#facc15",
+                              borderColor: "#020617",
+                              borderRadius: "50% 50% 50% 0",
+                              transform: "rotate(-45deg)",
+                            }}
+                          >
+                            <div
+                              className="w-3.5 h-3.5 rounded-full"
+                              style={{ background: "#020617", transform: "rotate(45deg)" }}
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Attribution Badge */}
+                      <div
+                        className="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded bg-slate-950/80 text-[9px] text-slate-300 backdrop-blur-sm border border-slate-800/80"
+                      >
+                        Free OSM Tile Style · No API Key
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Theme Spec Card */}
+                  <div className="bg-slate-950 border border-slate-800 p-3.5 rounded-xl space-y-2 text-xs text-slate-300">
+                    <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400 pb-1 border-b border-slate-800 font-bold flex items-center justify-between">
+                      <span>Tile Layer Settings</span>
+                      <span className="text-yellow-400 font-mono text-[9px]">{selectedTile.id}</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[11px]">
+                      <div className="flex justify-between py-0.5 border-b border-slate-900">
+                        <span className="text-slate-500">Style Tone:</span>
+                        <span className="font-mono text-yellow-400 font-bold">{selectedTile.tone}</span>
+                      </div>
+                      <div className="flex justify-between py-0.5 border-b border-slate-900">
+                        <span className="text-slate-500">Max Zoom:</span>
+                        <span className="font-mono text-slate-300">{selectedTile.maxZoom}</span>
+                      </div>
+                      <div className="flex justify-between py-0.5 col-span-2">
+                        <span className="text-slate-500">Applies To:</span>
+                        <span className="font-mono text-slate-300">Public Gigs &amp; Portal Rehearsals</span>
                       </div>
                     </div>
                   </div>

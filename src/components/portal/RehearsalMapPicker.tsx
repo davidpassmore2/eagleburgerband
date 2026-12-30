@@ -20,6 +20,8 @@ import {
 } from "lucide-react";
 import { RehearsalLocation, RehearsalComment } from "@/lib/schema/rehearsal";
 import { useAuth } from "@/lib/context/AuthContext";
+import { useTheme } from "@/lib/context/ThemeContext";
+import { getMapTileTheme } from "@/lib/schema/theme";
 import { toast } from "@/lib/context/ToastContext";
 import { reverseGeocodeCoordinates } from "@/lib/geo/reverseGeocode";
 import { formatEasternTimestamp } from "@/lib/utils/dateTimeFormat";
@@ -82,6 +84,8 @@ export default function RehearsalMapPicker({
   readOnly = false,
 }: RehearsalMapPickerProps) {
   const { profile } = useAuth();
+  const { theme } = useTheme();
+  const activeTileTheme = getMapTileTheme(theme?.mapTileTheme);
   const mapContainerRef = useRef<HTMLDivElement>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const mapInstanceRef = useRef<any>(null);
@@ -170,11 +174,11 @@ export default function RehearsalMapPicker({
 
       mapInstanceRef.current = map;
 
-      // OpenStreetMap standard tile layer (free, no API key required)
-      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        attribution:
-          '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors',
-        maxZoom: 19,
+      // Configured OpenStreetMap-based tile layer (free, no API key required)
+      L.tileLayer(activeTileTheme.url, {
+        attribution: activeTileTheme.attribution,
+        maxZoom: activeTileTheme.maxZoom,
+        ...(activeTileTheme.subdomains ? { subdomains: activeTileTheme.subdomains } : {}),
       }).addTo(map);
 
       // Custom Yellow Pin Marker
@@ -253,7 +257,7 @@ export default function RehearsalMapPicker({
         mapInstanceRef.current = null;
       }
     };
-  }, [mounted, readOnly]);
+  }, [mounted, readOnly, activeTileTheme.url, activeTileTheme.attribution, activeTileTheme.maxZoom, activeTileTheme.subdomains]);
 
   const handleApplyPreset = (preset: (typeof PITTSBURGH_PRESETS)[0]) => {
     setCurrentLat(preset.lat);

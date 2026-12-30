@@ -4,6 +4,8 @@ import React, { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import "leaflet/dist/leaflet.css";
 import { MapPin, Navigation, ExternalLink, Check, Copy } from "lucide-react";
 import { escapeHtml } from "@/lib/security/escapeHtml";
+import { useTheme } from "@/lib/context/ThemeContext";
+import { getMapTileTheme } from "@/lib/schema/theme";
 
 interface EventVenueMapProps {
   venue: string;
@@ -68,6 +70,8 @@ export default function EventVenueMap({
 }: EventVenueMapProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<unknown>(null);
+  const { theme } = useTheme();
+  const activeTileTheme = getMapTileTheme(theme?.mapTileTheme);
   const [copied, setCopied] = useState(false);
   const [geocoding, setGeocoding] = useState(false);
   const mounted = useSyncExternalStore(
@@ -142,11 +146,11 @@ export default function EventVenueMap({
 
       mapInstanceRef.current = map;
 
-      // Add OpenStreetMap Tile Layer
-      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        attribution:
-          '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors',
-        maxZoom: 19,
+      // Add configured OpenStreetMap-based Tile Layer
+      L.tileLayer(activeTileTheme.url, {
+        attribution: activeTileTheme.attribution,
+        maxZoom: activeTileTheme.maxZoom,
+        ...(activeTileTheme.subdomains ? { subdomains: activeTileTheme.subdomains } : {}),
       }).addTo(map);
 
       // Custom Yellow/Brass SVG Pin Marker
@@ -291,7 +295,7 @@ export default function EventVenueMap({
         mapInstanceRef.current = null;
       }
     };
-  }, [mounted, resolvedLat, resolvedLng, venue, address, effectiveCity, displayAddressLine, hasExactCoords]);
+  }, [mounted, resolvedLat, resolvedLng, venue, address, effectiveCity, displayAddressLine, hasExactCoords, activeTileTheme.url, activeTileTheme.attribution, activeTileTheme.maxZoom, activeTileTheme.subdomains]);
 
   const handleCopyAddress = () => {
     navigator.clipboard.writeText(fullSearchAddress);
