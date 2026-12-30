@@ -94,19 +94,8 @@ export default function IntakeCardsSection({
             return (
               <div
                 key={card.id}
-                className={`rounded-3xl p-6 sm:p-8 flex flex-col justify-between transition-all duration-300 relative group border ${
-                  card.popular
-                    ? "bg-gradient-to-b from-slate-900 via-slate-900 to-yellow-950/20 border-yellow-400/40 shadow-xl shadow-yellow-500/5 hover:border-yellow-400 hover:shadow-yellow-400/10"
-                    : "bg-slate-900/80 border-slate-800 hover:border-slate-700 hover:bg-slate-900 hover:shadow-xl hover:shadow-black/40"
-                }`}
+                className="rounded-3xl p-6 sm:p-8 flex flex-col justify-between transition-all duration-300 relative group border bg-slate-900/80 border-slate-800 shadow-md shadow-black/25 hover:border-slate-700 hover:bg-slate-900 hover:shadow-lg hover:shadow-black/40"
               >
-                {/* Popular highlight pill */}
-                {card.popular && (
-                  <div className="absolute -top-3 right-6 px-3 py-0.5 rounded-full bg-yellow-400 text-slate-950 text-[10px] font-black uppercase tracking-wider shadow-sm">
-                    Most Popular
-                  </div>
-                )}
-
                 <div className="space-y-5">
                   {/* Top Row: Icon + Badge */}
                   <div className="flex items-center justify-between">
@@ -126,18 +115,6 @@ export default function IntakeCardsSection({
                     <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
                       {card.description}
                     </p>
-                  </div>
-
-                  {/* Feature Highlights */}
-                  <div className="pt-2 border-t border-slate-800/80 flex flex-wrap gap-1.5">
-                    {card.highlights.map((tag) => (
-                      <span
-                        key={tag}
-                        className="px-2 py-0.5 rounded-md bg-slate-950/70 border border-slate-800 text-[10px] text-slate-400 font-medium"
-                      >
-                        {tag}
-                      </span>
-                    ))}
                   </div>
                 </div>
 
