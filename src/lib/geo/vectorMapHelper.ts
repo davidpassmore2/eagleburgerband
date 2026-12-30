@@ -1,4 +1,25 @@
-import type { StyleSpecification } from "maplibre-gl";
+import type { RequestParameters, StyleSpecification } from "maplibre-gl";
+
+/**
+ * Ensures every request to CARTO basemap hosts (tiles, glyphs, sprites, style)
+ * carries the configured API key query parameter.
+ */
+export function createCartoTransformRequest(apiKey?: string) {
+  const trimmed = (apiKey || "").trim();
+  return (url: string): RequestParameters => {
+    if (!trimmed) return { url };
+    try {
+      const parsed = new URL(url);
+      if (parsed.hostname.endsWith("cartocdn.com") && !parsed.searchParams.has("key")) {
+        parsed.searchParams.set("key", trimmed);
+        return { url: parsed.toString() };
+      }
+    } catch {
+      // Leave non-absolute URLs untouched
+    }
+    return { url };
+  };
+}
 
 /**
  * Builds a MapLibre GL style input from either a style.json URL or a raw

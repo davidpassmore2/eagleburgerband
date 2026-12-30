@@ -7,7 +7,7 @@ import { MapPin, Navigation, ExternalLink, Check, Copy } from "lucide-react";
 import { escapeHtml } from "@/lib/security/escapeHtml";
 import { useTheme } from "@/lib/context/ThemeContext";
 import { resolveEffectiveMapTile } from "@/lib/schema/theme";
-import { buildMapLibreStyle } from "@/lib/geo/vectorMapHelper";
+import { buildMapLibreStyle, createCartoTransformRequest } from "@/lib/geo/vectorMapHelper";
 
 interface EventVenueMapProps {
   venue: string;
@@ -84,6 +84,7 @@ export default function EventVenueMap({
     ? Math.min(19, Math.max(8, Math.round(rawZoom)))
     : 15;
   const vectorZoom = Math.max(7, defaultZoom - 0.5);
+  const cartoApiKey = theme?.mapTileApiKeys?.carto || "";
   const [copied, setCopied] = useState(false);
   const [geocoding, setGeocoding] = useState(false);
   const mounted = useSyncExternalStore(
@@ -232,6 +233,10 @@ export default function EventVenueMap({
           center: [resolvedLng, resolvedLat],
           zoom: vectorZoom,
           scrollZoom: false,
+          transformRequest: createCartoTransformRequest(cartoApiKey),
+        });
+        map.on("load", () => {
+          if (!isCancelled) map.resize();
         });
 
         map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
@@ -399,6 +404,7 @@ export default function EventVenueMap({
     activeTileTheme.subdomains,
     defaultZoom,
     vectorZoom,
+    cartoApiKey,
   ]);
 
   const handleCopyAddress = () => {

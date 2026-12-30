@@ -23,7 +23,7 @@ import { RehearsalLocation, RehearsalComment } from "@/lib/schema/rehearsal";
 import { useAuth } from "@/lib/context/AuthContext";
 import { useTheme } from "@/lib/context/ThemeContext";
 import { resolveEffectiveMapTile } from "@/lib/schema/theme";
-import { buildMapLibreStyle } from "@/lib/geo/vectorMapHelper";
+import { buildMapLibreStyle, createCartoTransformRequest } from "@/lib/geo/vectorMapHelper";
 import { toast } from "@/lib/context/ToastContext";
 import { reverseGeocodeCoordinates } from "@/lib/geo/reverseGeocode";
 import { formatEasternTimestamp } from "@/lib/utils/dateTimeFormat";
@@ -93,6 +93,7 @@ export default function RehearsalMapPicker({
     url: activeTileUrl,
     vectorKind: activeVectorKind,
   } = resolveEffectiveMapTile(theme?.mapTileTheme, theme?.mapTileApiKeys);
+  const cartoApiKey = theme?.mapTileApiKeys?.carto || "";
   const mapContainerRef = useRef<HTMLDivElement>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const mapInstanceRef = useRef<any>(null);
@@ -209,6 +210,10 @@ export default function RehearsalMapPicker({
           center: [currentLng, currentLat],
           zoom: 14.5,
           scrollZoom: false,
+          transformRequest: createCartoTransformRequest(cartoApiKey),
+        });
+        map.on("load", () => {
+          if (!isCancelled) map.resize();
         });
 
         map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
@@ -350,6 +355,7 @@ export default function RehearsalMapPicker({
     activeTileTheme.attribution,
     activeTileTheme.maxZoom,
     activeTileTheme.subdomains,
+    cartoApiKey,
   ]);
 
   const handleApplyPreset = (preset: (typeof PITTSBURGH_PRESETS)[0]) => {

@@ -4015,6 +4015,7 @@ export default function ThemeCustomizerPage() {
                           vectorKind={effectiveVectorKind}
                           tone={effectiveTile.tone}
                           zoom={Math.max(7, (theme.mapDefaultZoom ?? 15) - 0.5)}
+                          apiKey={theme.mapTileApiKeys?.carto || ""}
                         />
                       ) : (
                         <div className="grid grid-cols-2 grid-rows-2 w-full h-full">

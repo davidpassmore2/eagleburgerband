@@ -2,13 +2,14 @@
 
 import React, { useEffect, useRef } from "react";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { buildMapLibreStyle } from "@/lib/geo/vectorMapHelper";
+import { buildMapLibreStyle, createCartoTransformRequest } from "@/lib/geo/vectorMapHelper";
 
 interface VectorMapPreviewProps {
   url: string;
   vectorKind?: "style" | "mvt";
   tone: "Standard" | "Dark" | "Light" | "Terrain";
   zoom?: number;
+  apiKey?: string;
 }
 
 export default function VectorMapPreview({
@@ -16,6 +17,7 @@ export default function VectorMapPreview({
   vectorKind,
   tone,
   zoom = 12.5,
+  apiKey,
 }: VectorMapPreviewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -36,6 +38,13 @@ export default function VectorMapPreview({
         center: [-79.9959, 40.4406],
         zoom: zoomRef.current,
         interactive: false,
+        transformRequest: createCartoTransformRequest(apiKey),
+      });
+      map.on("error", (e) => {
+        console.warn("MapLibre preview error:", e?.error?.message || e);
+      });
+      map.on("load", () => {
+        if (!isCancelled) map.resize();
       });
       mapInstance = map;
       mapRef.current = map;
@@ -52,7 +61,7 @@ export default function VectorMapPreview({
         mapRef.current = null;
       }
     };
-  }, [url, vectorKind, tone]);
+  }, [url, vectorKind, tone, apiKey]);
 
   useEffect(() => {
     zoomRef.current = zoom;
