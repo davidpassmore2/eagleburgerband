@@ -7,7 +7,7 @@ import { MapPin, Navigation, ExternalLink, Check, Copy } from "lucide-react";
 import { escapeHtml } from "@/lib/security/escapeHtml";
 import { useTheme } from "@/lib/context/ThemeContext";
 import { resolveEffectiveMapTile } from "@/lib/schema/theme";
-import { buildMapLibreStyle, createCartoTransformRequest } from "@/lib/geo/vectorMapHelper";
+import { buildMapLibreStyle, createCartoTransformRequest, MAPLIBRE_WORKER_URL } from "@/lib/geo/vectorMapHelper";
 
 interface EventVenueMapProps {
   venue: string;
@@ -220,6 +220,7 @@ export default function EventVenueMap({
     if (activeTileMode === "vector") {
       import("maplibre-gl").then((maplibregl) => {
         if (isCancelled || !mapContainerRef.current) return;
+        maplibregl.setWorkerUrl(MAPLIBRE_WORKER_URL);
 
         if (mapInstanceRef.current) {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any

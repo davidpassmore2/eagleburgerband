@@ -1,5 +1,7 @@
 import type { RequestParameters, StyleSpecification } from "maplibre-gl";
 
+export const MAPLIBRE_WORKER_URL = "/maplibre/maplibre-gl-worker.js";
+
 /**
  * Ensures every request to CARTO basemap hosts (tiles, glyphs, sprites, style)
  * carries the configured API key query parameter.

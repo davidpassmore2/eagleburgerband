@@ -23,7 +23,7 @@ import { RehearsalLocation, RehearsalComment } from "@/lib/schema/rehearsal";
 import { useAuth } from "@/lib/context/AuthContext";
 import { useTheme } from "@/lib/context/ThemeContext";
 import { resolveEffectiveMapTile } from "@/lib/schema/theme";
-import { buildMapLibreStyle, createCartoTransformRequest } from "@/lib/geo/vectorMapHelper";
+import { buildMapLibreStyle, createCartoTransformRequest, MAPLIBRE_WORKER_URL } from "@/lib/geo/vectorMapHelper";
 import { toast } from "@/lib/context/ToastContext";
 import { reverseGeocodeCoordinates } from "@/lib/geo/reverseGeocode";
 import { formatEasternTimestamp } from "@/lib/utils/dateTimeFormat";
@@ -198,6 +198,7 @@ export default function RehearsalMapPicker({
     if (activeTileMode === "vector") {
       import("maplibre-gl").then((maplibregl) => {
         if (isCancelled || !mapContainerRef.current) return;
+        maplibregl.setWorkerUrl(MAPLIBRE_WORKER_URL);
 
         if (mapInstanceRef.current) {
           mapInstanceRef.current.remove();

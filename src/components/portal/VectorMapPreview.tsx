@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef } from "react";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { buildMapLibreStyle, createCartoTransformRequest } from "@/lib/geo/vectorMapHelper";
+import { buildMapLibreStyle, createCartoTransformRequest, MAPLIBRE_WORKER_URL } from "@/lib/geo/vectorMapHelper";
 
 interface VectorMapPreviewProps {
   url: string;
@@ -32,6 +32,7 @@ export default function VectorMapPreview({
 
     import("maplibre-gl").then((maplibregl) => {
       if (isCancelled || !containerRef.current) return;
+      maplibregl.setWorkerUrl(MAPLIBRE_WORKER_URL);
       const map = new maplibregl.Map({
         container: containerRef.current,
         style: buildMapLibreStyle(url, vectorKind, tone),
