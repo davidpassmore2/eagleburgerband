@@ -768,6 +768,7 @@ export const ThemeSchema = z.object({
 
   // Map Tile Theme (used by both public event maps and portal rehearsal map picker)
   mapTileTheme: MapTileThemeIdSchema.default("osm_standard"),
+  mapDefaultZoom: z.number().min(8).max(19).default(15),
   mapTileApiKeys: MapTileApiKeysSchema.default({
     carto: "",
     cartoTileMode: "raster",

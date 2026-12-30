@@ -8,14 +8,19 @@ interface VectorMapPreviewProps {
   url: string;
   vectorKind?: "style" | "mvt";
   tone: "Standard" | "Dark" | "Light" | "Terrain";
+  zoom?: number;
 }
 
 export default function VectorMapPreview({
   url,
   vectorKind,
   tone,
+  zoom = 12.5,
 }: VectorMapPreviewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const mapRef = useRef<any>(null);
+  const zoomRef = useRef<number>(zoom);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -29,10 +34,11 @@ export default function VectorMapPreview({
         container: containerRef.current,
         style: buildMapLibreStyle(url, vectorKind, tone),
         center: [-79.9959, 40.4406],
-        zoom: 12.5,
+        zoom: zoomRef.current,
         interactive: false,
       });
       mapInstance = map;
+      mapRef.current = map;
       setTimeout(() => {
         if (!isCancelled && mapInstance) mapInstance.resize();
       }, 150);
@@ -43,9 +49,17 @@ export default function VectorMapPreview({
       if (mapInstance) {
         mapInstance.remove();
         mapInstance = null;
+        mapRef.current = null;
       }
     };
   }, [url, vectorKind, tone]);
+
+  useEffect(() => {
+    zoomRef.current = zoom;
+    if (mapRef.current && typeof mapRef.current.setZoom === "function") {
+      mapRef.current.setZoom(zoom);
+    }
+  }, [zoom]);
 
   return <div ref={containerRef} className="w-full h-full" />;
 }

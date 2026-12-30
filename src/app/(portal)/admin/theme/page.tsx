@@ -2845,6 +2845,59 @@ export default function ThemeCustomizerPage() {
               }));
             return (
               <div className="space-y-4">
+                {/* Global Default Zoom Level Card */}
+                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4 shadow-xl">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
+                    <div>
+                      <h2 className="text-sm font-bold text-white flex items-center gap-2">
+                        <Compass className="w-4 h-4 text-yellow-400" /> Public Map Default Zoom Level
+                      </h2>
+                      <p className="text-[11px] text-slate-400 mt-1">
+                        Sets the initial zoom level for all mapped event locations on the public website (default: 15).
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-yellow-400/15 text-yellow-300 border border-yellow-400/30">
+                        Zoom {theme.mapDefaultZoom ?? 15}
+                      </span>
+                      {(theme.mapDefaultZoom ?? 15) !== 15 && (
+                        <button
+                          type="button"
+                          onClick={() => setTheme((prev) => ({ ...prev, mapDefaultZoom: 15 }))}
+                          className="text-[10px] font-bold text-slate-400 hover:text-white px-2 py-1 rounded-lg border border-slate-700 hover:bg-slate-800 transition"
+                        >
+                          Reset
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <input
+                      type="range"
+                      min={8}
+                      max={19}
+                      step={1}
+                      aria-label="Public map default zoom level"
+                      value={theme.mapDefaultZoom ?? 15}
+                      onChange={(e) =>
+                        setTheme((prev) => ({
+                          ...prev,
+                          mapDefaultZoom: Number(e.target.value),
+                        }))
+                      }
+                      className="w-full accent-yellow-400 cursor-pointer"
+                    />
+                    <div className="flex justify-between text-[10px] font-mono text-slate-500">
+                      <span>8 · Regional</span>
+                      <span>11 · Metro</span>
+                      <span>14 · Neighborhood</span>
+                      <span>16 · Street</span>
+                      <span>19 · Building</span>
+                    </div>
+                  </div>
+                </div>
+
                 {/* Tile Provider API Keys & URLs Card */}
                 <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4 shadow-xl">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
@@ -3912,6 +3965,7 @@ export default function ThemeCustomizerPage() {
                           url={effectiveUrl}
                           vectorKind={effectiveVectorKind}
                           tone={effectiveTile.tone}
+                          zoom={Math.max(7, (theme.mapDefaultZoom ?? 15) - 0.5)}
                         />
                       ) : (
                         <div className="grid grid-cols-2 grid-rows-2 w-full h-full">
@@ -3977,6 +4031,12 @@ export default function ThemeCustomizerPage() {
                       <div className="flex justify-between py-0.5 border-b border-slate-900">
                         <span className="text-slate-500">Style Tone:</span>
                         <span className="font-mono text-yellow-400 font-bold">{selectedTile.tone}</span>
+                      </div>
+                      <div className="flex justify-between py-0.5 border-b border-slate-900">
+                        <span className="text-slate-500">Default Zoom:</span>
+                        <span className="font-mono text-yellow-400 font-bold">
+                          {theme.mapDefaultZoom ?? 15}
+                        </span>
                       </div>
                       <div className="flex justify-between py-0.5 border-b border-slate-900">
                         <span className="text-slate-500">Render Mode:</span>

@@ -79,6 +79,11 @@ export default function EventVenueMap({
     url: activeTileUrl,
     vectorKind: activeVectorKind,
   } = resolveEffectiveMapTile(theme?.mapTileTheme, theme?.mapTileApiKeys);
+  const rawZoom = theme?.mapDefaultZoom;
+  const defaultZoom = Number.isFinite(rawZoom)
+    ? Math.min(19, Math.max(8, Math.round(rawZoom)))
+    : 15;
+  const vectorZoom = Math.max(7, defaultZoom - 0.5);
   const [copied, setCopied] = useState(false);
   const [geocoding, setGeocoding] = useState(false);
   const mounted = useSyncExternalStore(
@@ -225,7 +230,7 @@ export default function EventVenueMap({
           container: mapContainerRef.current,
           style: buildMapLibreStyle(activeTileUrl, activeVectorKind, activeTileTheme.tone),
           center: [resolvedLng, resolvedLat],
-          zoom: 14.5,
+          zoom: vectorZoom,
           scrollZoom: false,
         });
 
@@ -290,7 +295,7 @@ export default function EventVenueMap({
       // Initialize Leaflet Map
       const map = L.map(mapContainerRef.current, {
         center: [resolvedLat, resolvedLng],
-        zoom: 15,
+        zoom: defaultZoom,
         scrollWheelZoom: false,
       });
 
@@ -353,7 +358,7 @@ export default function EventVenueMap({
           if (!isCancelled && hit && mapInstanceRef.current) {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const m = mapInstanceRef.current as any;
-            m.setView([hit.lat, hit.lon], 15);
+            m.setView([hit.lat, hit.lon], defaultZoom);
             marker.setLatLng([hit.lat, hit.lon]);
             m.invalidateSize();
           }
@@ -392,6 +397,8 @@ export default function EventVenueMap({
     activeTileTheme.attribution,
     activeTileTheme.maxZoom,
     activeTileTheme.subdomains,
+    defaultZoom,
+    vectorZoom,
   ]);
 
   const handleCopyAddress = () => {
