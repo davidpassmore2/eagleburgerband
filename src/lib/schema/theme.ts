@@ -16,6 +16,11 @@ export const MapTileThemeIdSchema = z.enum([
 ]);
 export type MapTileThemeId = z.infer<typeof MapTileThemeIdSchema>;
 
+export const MapTileApiKeysSchema = z.object({
+  carto: z.string().default(""),
+});
+export type MapTileApiKeys = z.infer<typeof MapTileApiKeysSchema>;
+
 export interface MapTileThemeOption {
   id: MapTileThemeId;
   name: string;
@@ -26,6 +31,8 @@ export interface MapTileThemeOption {
   maxZoom: number;
   subdomains?: string;
   previewUrl: string;
+  requiresApiKey?: boolean;
+  apiKeyProvider?: keyof MapTileApiKeys;
 }
 
 // Tile coords for Downtown Pittsburgh at zoom 13 (x=2275, y=3089)
@@ -52,6 +59,8 @@ export const MAP_TILE_THEMES: MapTileThemeOption[] = [
     maxZoom: 20,
     subdomains: "abcd",
     previewUrl: "https://a.basemaps.cartocdn.com/dark_all/13/2275/3089.png",
+    requiresApiKey: true,
+    apiKeyProvider: "carto",
   },
   {
     id: "carto_voyager",
@@ -64,6 +73,8 @@ export const MAP_TILE_THEMES: MapTileThemeOption[] = [
     maxZoom: 20,
     subdomains: "abcd",
     previewUrl: "https://a.basemaps.cartocdn.com/rastertiles/voyager/13/2275/3089.png",
+    requiresApiKey: true,
+    apiKeyProvider: "carto",
   },
   {
     id: "carto_positron",
@@ -76,6 +87,8 @@ export const MAP_TILE_THEMES: MapTileThemeOption[] = [
     maxZoom: 20,
     subdomains: "abcd",
     previewUrl: "https://a.basemaps.cartocdn.com/light_all/13/2275/3089.png",
+    requiresApiKey: true,
+    apiKeyProvider: "carto",
   },
   {
     id: "opentopomap",
@@ -103,6 +116,52 @@ export const MAP_TILE_THEMES: MapTileThemeOption[] = [
 
 export function getMapTileTheme(id?: string): MapTileThemeOption {
   return MAP_TILE_THEMES.find((t) => t.id === id) || MAP_TILE_THEMES[0];
+}
+
+export function getMapTileApiKey(
+  tile: MapTileThemeOption,
+  apiKeys?: Partial<MapTileApiKeys>
+): string {
+  if (!tile.apiKeyProvider) return "";
+  return (apiKeys?.[tile.apiKeyProvider] || "").trim();
+}
+
+export function appendTileApiKey(url: string, key: string): string {
+  const trimmed = key.trim();
+  if (!trimmed) return url;
+  const separator = url.includes("?") ? "&" : "?";
+  return `${url}${separator}key=${encodeURIComponent(trimmed)}`;
+}
+
+export function resolveEffectiveMapTile(
+  id?: string,
+  apiKeys?: Partial<MapTileApiKeys>
+): {
+  tile: MapTileThemeOption;
+  url: string;
+  usedFallback: boolean;
+} {
+  const requested = getMapTileTheme(id);
+  if (requested.requiresApiKey) {
+    const key = getMapTileApiKey(requested, apiKeys);
+    if (!key) {
+      return {
+        tile: MAP_TILE_THEMES[0],
+        url: MAP_TILE_THEMES[0].url,
+        usedFallback: true,
+      };
+    }
+    return {
+      tile: requested,
+      url: appendTileApiKey(requested.url, key),
+      usedFallback: false,
+    };
+  }
+  return {
+    tile: requested,
+    url: requested.url,
+    usedFallback: false,
+  };
 }
 
 export const ThemeSocialLinksSchema = z.object({
@@ -618,6 +677,7 @@ export const ThemeSchema = z.object({
 
   // Map Tile Theme (used by both public event maps and portal rehearsal map picker)
   mapTileTheme: MapTileThemeIdSchema.default("osm_standard"),
+  mapTileApiKeys: MapTileApiKeysSchema.default({ carto: "" }),
 
   // Public Marketing Site Scope
   public: ThemeScopeConfigSchema.default(() => ({

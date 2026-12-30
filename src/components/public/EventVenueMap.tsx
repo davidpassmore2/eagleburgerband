@@ -5,7 +5,7 @@ import "leaflet/dist/leaflet.css";
 import { MapPin, Navigation, ExternalLink, Check, Copy } from "lucide-react";
 import { escapeHtml } from "@/lib/security/escapeHtml";
 import { useTheme } from "@/lib/context/ThemeContext";
-import { getMapTileTheme } from "@/lib/schema/theme";
+import { resolveEffectiveMapTile } from "@/lib/schema/theme";
 
 interface EventVenueMapProps {
   venue: string;
@@ -71,7 +71,10 @@ export default function EventVenueMap({
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<unknown>(null);
   const { theme } = useTheme();
-  const activeTileTheme = getMapTileTheme(theme?.mapTileTheme);
+  const { tile: activeTileTheme, url: activeTileUrl } = resolveEffectiveMapTile(
+    theme?.mapTileTheme,
+    theme?.mapTileApiKeys
+  );
   const [copied, setCopied] = useState(false);
   const [geocoding, setGeocoding] = useState(false);
   const mounted = useSyncExternalStore(
@@ -147,7 +150,7 @@ export default function EventVenueMap({
       mapInstanceRef.current = map;
 
       // Add configured OpenStreetMap-based Tile Layer
-      L.tileLayer(activeTileTheme.url, {
+      L.tileLayer(activeTileUrl, {
         attribution: activeTileTheme.attribution,
         maxZoom: activeTileTheme.maxZoom,
         ...(activeTileTheme.subdomains ? { subdomains: activeTileTheme.subdomains } : {}),
@@ -295,7 +298,7 @@ export default function EventVenueMap({
         mapInstanceRef.current = null;
       }
     };
-  }, [mounted, resolvedLat, resolvedLng, venue, address, effectiveCity, displayAddressLine, hasExactCoords, activeTileTheme.url, activeTileTheme.attribution, activeTileTheme.maxZoom, activeTileTheme.subdomains]);
+  }, [mounted, resolvedLat, resolvedLng, venue, address, effectiveCity, displayAddressLine, hasExactCoords, activeTileUrl, activeTileTheme.attribution, activeTileTheme.maxZoom, activeTileTheme.subdomains]);
 
   const handleCopyAddress = () => {
     navigator.clipboard.writeText(fullSearchAddress);

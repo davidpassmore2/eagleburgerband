@@ -20,6 +20,9 @@ import {
   generateComplementaryThemePalette,
   MAP_TILE_THEMES,
   getMapTileTheme,
+  getMapTileApiKey,
+  appendTileApiKey,
+  resolveEffectiveMapTile,
 } from "@/lib/schema/theme";
 import { toast } from "@/lib/context/ToastContext";
 import Link from "next/link";
@@ -51,6 +54,8 @@ import {
   SlidersHorizontal,
   ToggleLeft,
   Eye,
+  EyeOff,
+  KeyRound,
   X,
   Map as MapIcon,
 } from "lucide-react";
@@ -386,6 +391,7 @@ export default function ThemeCustomizerPage() {
   const [headingCategoryFilter, setHeadingCategoryFilter] = useState<"all" | "slab" | "sans" | "serif">("all");
   const [bodyCategoryFilter, setBodyCategoryFilter] = useState<"all" | "sans" | "serif">("all");
   const [simulatedBurstTrigger, setSimulatedBurstTrigger] = useState(0);
+  const [showCartoApiKey, setShowCartoApiKey] = useState(false);
 
   useEffect(() => {
     if (authLoading) return;
@@ -2818,15 +2824,88 @@ export default function ThemeCustomizerPage() {
 
           {activeTab === "maps" && (() => {
             const activeMapThemeId = theme.mapTileTheme || "osm_standard";
+            const cartoApiKey = theme.mapTileApiKeys?.carto || "";
+            const hasCartoKey = Boolean(cartoApiKey.trim());
             return (
               <div className="space-y-4">
+                {/* Tile Provider API Keys Card */}
+                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4 shadow-xl">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
+                    <div>
+                      <h2 className="text-sm font-bold text-white flex items-center gap-2">
+                        <KeyRound className="w-4 h-4 text-yellow-400" /> Map Tile Provider API Keys
+                      </h2>
+                      <p className="text-[11px] text-slate-400 mt-1">
+                        CartoDB basemaps require a free API key. Paste your key below to unlock live previews and use CartoDB themes across the site.
+                      </p>
+                    </div>
+                    <a
+                      href="https://carto.com/basemaps/apikey"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 text-[11px] font-bold text-yellow-400 hover:text-yellow-300 transition shrink-0"
+                    >
+                      <span>Get Free CARTO Key</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <label htmlFor="carto-api-key" className="text-xs font-bold text-slate-200">
+                        CARTO Basemaps API Key
+                      </label>
+                      <span
+                        className={`text-[10px] font-mono uppercase px-2 py-0.5 rounded-full border font-bold ${
+                          hasCartoKey
+                            ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
+                            : "bg-amber-500/15 text-amber-300 border-amber-500/30"
+                        }`}
+                      >
+                        {hasCartoKey ? "Configured" : "Not Set"}
+                      </span>
+                    </div>
+                    <div className="relative flex items-center">
+                      <input
+                        id="carto-api-key"
+                        type={showCartoApiKey ? "text" : "password"}
+                        value={cartoApiKey}
+                        onChange={(e) =>
+                          setTheme((prev) => ({
+                            ...prev,
+                            mapTileApiKeys: {
+                              ...prev.mapTileApiKeys,
+                              carto: e.target.value,
+                            },
+                          }))
+                        }
+                        placeholder="Paste your CARTO basemaps API key..."
+                        autoComplete="off"
+                        className="w-full bg-slate-950 border border-slate-700 rounded-xl pl-3.5 pr-10 py-2.5 text-xs font-mono text-white placeholder:text-slate-600 focus:outline-none focus:border-yellow-400"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowCartoApiKey((v) => !v)}
+                        aria-label={showCartoApiKey ? "Hide API key" : "Show API key"}
+                        className="absolute right-2.5 text-slate-400 hover:text-white p-1 rounded-lg transition"
+                      >
+                        {showCartoApiKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                    <p className="text-[10px] text-slate-500">
+                      This key is sent to visitors&apos; browsers to fetch map tiles (appended as <code className="text-slate-400">?key=...</code>). If your key provider supports referrer/domain restrictions, restrict it to your site domains.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Tile Theme Selector Grid */}
                 <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5 shadow-xl">
                   <div className="border-b border-slate-800 pb-3">
                     <h2 className="text-sm font-bold text-white flex items-center gap-2">
                       <MapIcon className="w-4 h-4 text-yellow-400" /> OpenStreetMap Tile Theme
                     </h2>
                     <p className="text-[11px] text-slate-400 mt-1">
-                      Choose a free, no-API-key map style for all venue and rehearsal maps across both the public website and the musician portal.
+                      Choose a map style for all venue and rehearsal maps across both the public website and the musician portal.
                     </p>
                   </div>
 
@@ -2834,6 +2913,12 @@ export default function ThemeCustomizerPage() {
                     {MAP_TILE_THEMES.map((tile) => {
                       const isSelected = activeMapThemeId === tile.id;
                       const isSaved = (savedTheme?.mapTileTheme || "osm_standard") === tile.id;
+                      const tileKey = getMapTileApiKey(tile, theme.mapTileApiKeys);
+                      const needsKey = Boolean(tile.requiresApiKey && !tileKey);
+                      const thumbUrl = tile.requiresApiKey
+                        ? appendTileApiKey(tile.previewUrl, tileKey)
+                        : tile.previewUrl;
+
                       return (
                         <button
                           key={tile.id}
@@ -2852,14 +2937,23 @@ export default function ThemeCustomizerPage() {
                         >
                           {/* Tile Thumbnail Preview */}
                           <div className="relative h-28 w-full overflow-hidden bg-slate-950 border-b border-slate-800/80">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={tile.previewUrl}
-                              alt={`${tile.name} preview tile`}
-                              className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                              loading="lazy"
-                            />
-                            <div className="absolute top-2 left-2 flex items-center gap-1.5">
+                            {needsKey ? (
+                              <div className="w-full h-full flex flex-col items-center justify-center gap-1.5 bg-slate-950/90 text-slate-400 px-3 text-center">
+                                <KeyRound className="w-5 h-5 text-amber-400/80" />
+                                <span className="text-[10px] font-medium text-amber-300/90">
+                                  Enter CARTO API key above to preview
+                                </span>
+                              </div>
+                            ) : (
+                              /* eslint-disable-next-line @next/next/no-img-element */
+                              <img
+                                src={thumbUrl}
+                                alt={`${tile.name} preview tile`}
+                                className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                                loading="lazy"
+                              />
+                            )}
+                            <div className="absolute top-2 left-2 flex items-center gap-1.5 flex-wrap">
                               <span
                                 className={`text-[9px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full font-bold backdrop-blur-sm border ${
                                   tile.tone === "Dark"
@@ -2873,6 +2967,17 @@ export default function ThemeCustomizerPage() {
                               >
                                 {tile.tone}
                               </span>
+                              {tile.requiresApiKey && (
+                                <span
+                                  className={`text-[9px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full font-bold backdrop-blur-sm border ${
+                                    tileKey
+                                      ? "bg-emerald-950/85 text-emerald-300 border-emerald-600/50"
+                                      : "bg-amber-950/85 text-amber-300 border-amber-500/50"
+                                  }`}
+                                >
+                                  {tileKey ? "Key Ready" : "API Key"}
+                                </span>
+                              )}
                             </div>
                             {isSelected && (
                               <span className="absolute top-2 right-2 w-6 h-6 rounded-full bg-yellow-400 text-slate-950 flex items-center justify-center shadow-md">
@@ -2902,7 +3007,7 @@ export default function ThemeCustomizerPage() {
                   <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-3.5 flex items-start gap-2.5 text-[11px] text-slate-400">
                     <Info className="w-4 h-4 text-yellow-400 shrink-0 mt-0.5" />
                     <p>
-                      All six themes are free and require no API key. Changes apply immediately after clicking <strong className="text-slate-200">Save Brand Settings</strong> and update public event maps as well as the portal rehearsal map picker.
+                      OSM Standard, OpenTopoMap, and Humanitarian (HOT) require no API key. If a CartoDB theme is selected without an API key, maps automatically fall back to <strong className="text-slate-200">OSM Standard</strong> so visitors never see broken tiles. Click <strong className="text-slate-200">Save Brand Settings</strong> to apply changes.
                     </p>
                   </div>
                 </div>
@@ -3633,9 +3738,13 @@ export default function ThemeCustomizerPage() {
 
             {activeTab === "maps" && (() => {
               const selectedTile = getMapTileTheme(theme.mapTileTheme);
+              const { tile: effectiveTile, url: effectiveUrl, usedFallback } = resolveEffectiveMapTile(
+                theme.mapTileTheme,
+                theme.mapTileApiKeys
+              );
               const previewTileUrl = (x: number, y: number) =>
-                selectedTile.url
-                  .replace("{s}", selectedTile.subdomains ? selectedTile.subdomains[0] : "a")
+                effectiveUrl
+                  .replace("{s}", effectiveTile.subdomains ? effectiveTile.subdomains[0] : "a")
                   .replace("{z}", "13")
                   .replace("{x}", String(x))
                   .replace("{y}", String(y))
@@ -3650,12 +3759,24 @@ export default function ThemeCustomizerPage() {
                         <span className="text-[10px] font-mono uppercase tracking-wider text-yellow-400 font-bold block">
                           Downtown Pittsburgh Preview
                         </span>
-                        <span className="text-xs font-bold text-white">{selectedTile.name}</span>
+                        <span className="text-xs font-bold text-white">
+                          {selectedTile.name}
+                          {usedFallback ? " (Fallback: OSM Standard)" : ""}
+                        </span>
                       </div>
                       <span className="text-[10px] font-mono text-slate-400 px-2 py-0.5 rounded bg-slate-900 border border-slate-800">
-                        Max Zoom {selectedTile.maxZoom}
+                        Max Zoom {effectiveTile.maxZoom}
                       </span>
                     </div>
+
+                    {usedFallback && (
+                      <div className="px-3.5 py-2 bg-amber-500/10 border-b border-amber-500/30 text-[11px] text-amber-200 flex items-center gap-2">
+                        <KeyRound className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                        <span>
+                          No CARTO API key set yet. Previewing <strong>OSM Standard</strong> fallback.
+                        </span>
+                      </div>
+                    )}
 
                     {/* 2x2 Real Tile Grid with Sample Marker */}
                     <div className="relative h-72 w-full overflow-hidden bg-slate-950">
@@ -3668,7 +3789,7 @@ export default function ThemeCustomizerPage() {
                         ].map(([x, y]) => (
                           /* eslint-disable-next-line @next/next/no-img-element */
                           <img
-                            key={`${selectedTile.id}-${x}-${y}`}
+                            key={`${effectiveTile.id}-${usedFallback ? "fb" : "live"}-${x}-${y}`}
                             src={previewTileUrl(x, y)}
                             alt=""
                             className="w-full h-full object-cover select-none pointer-events-none"
@@ -3700,7 +3821,11 @@ export default function ThemeCustomizerPage() {
                       <div
                         className="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded bg-slate-950/80 text-[9px] text-slate-300 backdrop-blur-sm border border-slate-800/80"
                       >
-                        Free OSM Tile Style · No API Key
+                        {selectedTile.requiresApiKey
+                          ? usedFallback
+                            ? "Fallback: OSM Standard"
+                            : "CARTO API Key Active"
+                          : "Free OSM Tile Style · No API Key"}
                       </div>
                     </div>
                   </div>
@@ -3719,6 +3844,24 @@ export default function ThemeCustomizerPage() {
                       <div className="flex justify-between py-0.5 border-b border-slate-900">
                         <span className="text-slate-500">Max Zoom:</span>
                         <span className="font-mono text-slate-300">{selectedTile.maxZoom}</span>
+                      </div>
+                      <div className="flex justify-between py-0.5 border-b border-slate-900 col-span-2">
+                        <span className="text-slate-500">API Key:</span>
+                        <span
+                          className={`font-mono font-bold ${
+                            !selectedTile.requiresApiKey
+                              ? "text-slate-400"
+                              : usedFallback
+                              ? "text-amber-400"
+                              : "text-emerald-400"
+                          }`}
+                        >
+                          {!selectedTile.requiresApiKey
+                            ? "Not Required"
+                            : usedFallback
+                            ? "Missing (Using Fallback)"
+                            : "Configured"}
+                        </span>
                       </div>
                       <div className="flex justify-between py-0.5 col-span-2">
                         <span className="text-slate-500">Applies To:</span>
