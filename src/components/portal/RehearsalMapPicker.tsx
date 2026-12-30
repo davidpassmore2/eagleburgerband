@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import "leaflet/dist/leaflet.css";
+import "maplibre-gl/dist/maplibre-gl.css";
 import {
   MapPin,
   Plus,
@@ -22,6 +23,7 @@ import { RehearsalLocation, RehearsalComment } from "@/lib/schema/rehearsal";
 import { useAuth } from "@/lib/context/AuthContext";
 import { useTheme } from "@/lib/context/ThemeContext";
 import { resolveEffectiveMapTile } from "@/lib/schema/theme";
+import { buildMapLibreStyle } from "@/lib/geo/vectorMapHelper";
 import { toast } from "@/lib/context/ToastContext";
 import { reverseGeocodeCoordinates } from "@/lib/geo/reverseGeocode";
 import { formatEasternTimestamp } from "@/lib/utils/dateTimeFormat";
@@ -85,10 +87,12 @@ export default function RehearsalMapPicker({
 }: RehearsalMapPickerProps) {
   const { profile } = useAuth();
   const { theme } = useTheme();
-  const { tile: activeTileTheme, url: activeTileUrl } = resolveEffectiveMapTile(
-    theme?.mapTileTheme,
-    theme?.mapTileApiKeys
-  );
+  const {
+    tile: activeTileTheme,
+    mode: activeTileMode,
+    url: activeTileUrl,
+    vectorKind: activeVectorKind,
+  } = resolveEffectiveMapTile(theme?.mapTileTheme, theme?.mapTileApiKeys);
   const mapContainerRef = useRef<HTMLDivElement>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const mapInstanceRef = useRef<any>(null);
@@ -149,17 +153,115 @@ export default function RehearsalMapPicker({
       setCurrentLat(activeLocation.lat);
       setCurrentLng(activeLocation.lng);
       if (markerRef.current && mapInstanceRef.current) {
-        markerRef.current.setLatLng([activeLocation.lat, activeLocation.lng]);
-        mapInstanceRef.current.setView([activeLocation.lat, activeLocation.lng], 15);
+        if (typeof mapInstanceRef.current.setView === "function") {
+          markerRef.current.setLatLng([activeLocation.lat, activeLocation.lng]);
+          mapInstanceRef.current.setView([activeLocation.lat, activeLocation.lng], 15);
+        } else if (typeof mapInstanceRef.current.setCenter === "function") {
+          markerRef.current.setLngLat([activeLocation.lng, activeLocation.lat]);
+          mapInstanceRef.current.setCenter([activeLocation.lng, activeLocation.lat]);
+        }
       }
     }
   }, [activeLocation, isAddingNew]);
 
-  // Leaflet map setup
+  // Map setup (supports Leaflet raster tiles and MapLibre GL vector tiles)
   useEffect(() => {
     if (!mounted || !mapContainerRef.current) return;
 
     let isCancelled = false;
+
+    const pinHtml = `
+      <div style="
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 38px;
+        height: 38px;
+        background: #facc15;
+        border: 3px solid #0f172a;
+        border-radius: 50% 50% 50% 0;
+        transform: rotate(-45deg);
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+        cursor: pointer;
+      ">
+        <div style="
+          width: 14px;
+          height: 14px;
+          background: #0f172a;
+          border-radius: 50%;
+          transform: rotate(45deg);
+        "></div>
+      </div>
+    `;
+
+    if (activeTileMode === "vector") {
+      import("maplibre-gl").then((maplibregl) => {
+        if (isCancelled || !mapContainerRef.current) return;
+
+        if (mapInstanceRef.current) {
+          mapInstanceRef.current.remove();
+          mapInstanceRef.current = null;
+        }
+
+        const map = new maplibregl.Map({
+          container: mapContainerRef.current,
+          style: buildMapLibreStyle(activeTileUrl, activeVectorKind, activeTileTheme.tone),
+          center: [currentLng, currentLat],
+          zoom: 14.5,
+          scrollZoom: false,
+        });
+
+        map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
+        mapInstanceRef.current = map;
+
+        const markerEl = document.createElement("div");
+        markerEl.innerHTML = pinHtml;
+
+        const marker = new maplibregl.Marker({
+          element: markerEl,
+          anchor: "bottom",
+          draggable: !readOnly,
+        })
+          .setLngLat([currentLng, currentLat])
+          .addTo(map);
+
+        markerRef.current = marker;
+
+        marker.on("dragend", () => {
+          const position = marker.getLngLat();
+          const lat = Number(position.lat.toFixed(6));
+          const lng = Number(position.lng.toFixed(6));
+          setCurrentLat(lat);
+          setCurrentLng(lng);
+          autoNormalizeAddress(lat, lng);
+        });
+
+        if (!readOnly) {
+          map.on("click", (e) => {
+            const lat = Number(e.lngLat.lat.toFixed(6));
+            const lng = Number(e.lngLat.lng.toFixed(6));
+            marker.setLngLat([lng, lat]);
+            setCurrentLat(lat);
+            setCurrentLng(lng);
+            autoNormalizeAddress(lat, lng);
+          });
+        }
+
+        setTimeout(() => {
+          if (!isCancelled && mapInstanceRef.current) {
+            map.resize();
+          }
+        }, 150);
+      });
+
+      return () => {
+        isCancelled = true;
+        if (mapInstanceRef.current) {
+          mapInstanceRef.current.remove();
+          mapInstanceRef.current = null;
+        }
+      };
+    }
 
     import("leaflet").then((L) => {
       if (isCancelled || !mapContainerRef.current) return;
@@ -185,32 +287,10 @@ export default function RehearsalMapPicker({
       }).addTo(map);
 
       // Custom Yellow Pin Marker
-      const createPinIcon = (label?: string) =>
+      const createPinIcon = () =>
         L.divIcon({
           className: "rehearsal-custom-pin",
-          html: `
-            <div style="
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              width: 38px;
-              height: 38px;
-              background: #facc15;
-              border: 3px solid #0f172a;
-              border-radius: 50% 50% 50% 0;
-              transform: rotate(-45deg);
-              box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
-              cursor: pointer;
-            ">
-              <div style="
-                width: 14px;
-                height: 14px;
-                background: #0f172a;
-                border-radius: 50%;
-                transform: rotate(45deg);
-              "></div>
-            </div>
-          `,
+          html: pinHtml,
           iconSize: [38, 38],
           iconAnchor: [19, 38],
           popupAnchor: [0, -38],
@@ -235,7 +315,7 @@ export default function RehearsalMapPicker({
 
       // Handle map click to reposition pin & auto-normalize address
       if (!readOnly) {
-        map.on("click", (e: any) => {
+        map.on("click", (e: { latlng: { lat: number; lng: number } }) => {
           const lat = Number(e.latlng.lat.toFixed(6));
           const lng = Number(e.latlng.lng.toFixed(6));
           marker.setLatLng([lat, lng]);
@@ -260,7 +340,17 @@ export default function RehearsalMapPicker({
         mapInstanceRef.current = null;
       }
     };
-  }, [mounted, readOnly, activeTileUrl, activeTileTheme.attribution, activeTileTheme.maxZoom, activeTileTheme.subdomains]);
+  }, [
+    mounted,
+    readOnly,
+    activeTileMode,
+    activeTileUrl,
+    activeVectorKind,
+    activeTileTheme.tone,
+    activeTileTheme.attribution,
+    activeTileTheme.maxZoom,
+    activeTileTheme.subdomains,
+  ]);
 
   const handleApplyPreset = (preset: (typeof PITTSBURGH_PRESETS)[0]) => {
     setCurrentLat(preset.lat);
@@ -273,8 +363,16 @@ export default function RehearsalMapPicker({
     }));
 
     if (markerRef.current && mapInstanceRef.current) {
-      markerRef.current.setLatLng([preset.lat, preset.lng]);
-      mapInstanceRef.current.setView([preset.lat, preset.lng], 16);
+      if (typeof mapInstanceRef.current.setView === "function") {
+        markerRef.current.setLatLng([preset.lat, preset.lng]);
+        mapInstanceRef.current.setView([preset.lat, preset.lng], 16);
+      } else if (typeof mapInstanceRef.current.setCenter === "function") {
+        markerRef.current.setLngLat([preset.lng, preset.lat]);
+        mapInstanceRef.current.setCenter([preset.lng, preset.lat]);
+        if (typeof mapInstanceRef.current.setZoom === "function") {
+          mapInstanceRef.current.setZoom(15.5);
+        }
+      }
     }
   };
 

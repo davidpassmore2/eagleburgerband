@@ -2,10 +2,12 @@
 
 import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import "leaflet/dist/leaflet.css";
+import "maplibre-gl/dist/maplibre-gl.css";
 import { MapPin, Navigation, ExternalLink, Check, Copy } from "lucide-react";
 import { escapeHtml } from "@/lib/security/escapeHtml";
 import { useTheme } from "@/lib/context/ThemeContext";
 import { resolveEffectiveMapTile } from "@/lib/schema/theme";
+import { buildMapLibreStyle } from "@/lib/geo/vectorMapHelper";
 
 interface EventVenueMapProps {
   venue: string;
@@ -71,10 +73,12 @@ export default function EventVenueMap({
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<unknown>(null);
   const { theme } = useTheme();
-  const { tile: activeTileTheme, url: activeTileUrl } = resolveEffectiveMapTile(
-    theme?.mapTileTheme,
-    theme?.mapTileApiKeys
-  );
+  const {
+    tile: activeTileTheme,
+    mode: activeTileMode,
+    url: activeTileUrl,
+    vectorKind: activeVectorKind,
+  } = resolveEffectiveMapTile(theme?.mapTileTheme, theme?.mapTileApiKeys);
   const [copied, setCopied] = useState(false);
   const [geocoding, setGeocoding] = useState(false);
   const mounted = useSyncExternalStore(
@@ -129,7 +133,150 @@ export default function EventVenueMap({
     let timer2: ReturnType<typeof setTimeout> | undefined;
     let timer3: ReturnType<typeof setTimeout> | undefined;
 
-    // Dynamically import Leaflet on client
+    const runGeocode = async (q: string): Promise<{ lat: number; lon: number } | null> => {
+      try {
+        const res = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=1`,
+          { headers: { "Accept-Language": "en" } }
+        );
+        if (!res.ok) return null;
+        const results = await res.json();
+        if (Array.isArray(results) && results.length > 0) {
+          const lat = parseFloat(results[0].lat);
+          const lon = parseFloat(results[0].lon);
+          if (!Number.isNaN(lat) && !Number.isNaN(lon)) {
+            return { lat, lon };
+          }
+        }
+      } catch {
+        // Fall through to secondary query or fallback coords
+      }
+      return null;
+    };
+
+    const getGeocodeQueries = () => {
+      const cleanedAddress = (address || "")
+        .replace(/\bAllegheny County,?\s*/gi, "")
+        .replace(/\bUS\b,?\s*/gi, "")
+        .trim();
+      const addressHasCityState = /\b(PA|OH|WV|NY|MD|NJ|VA|DC)\b\.?(\s+\d{5})?/i.test(cleanedAddress);
+      const primaryQuery = cleanedAddress
+        ? !effectiveCity || addressHasCityState || cleanedAddress.toLowerCase().includes(effectiveCity.toLowerCase())
+          ? cleanedAddress
+          : `${cleanedAddress}, ${effectiveCity}`
+        : [venue, effectiveCity].filter(Boolean).join(", ");
+      const secondaryQuery =
+        cleanedAddress && venue ? [venue, effectiveCity || "Pittsburgh, PA"].filter(Boolean).join(", ") : "";
+      return { primaryQuery, secondaryQuery };
+    };
+
+    const pinHtml = `
+      <div style="
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 38px;
+        height: 38px;
+        background: #facc15;
+        border: 3px solid #020617;
+        border-radius: 50% 50% 50% 0;
+        transform: rotate(-45deg);
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+        cursor: pointer;
+      ">
+        <div style="
+          width: 14px;
+          height: 14px;
+          background: #020617;
+          border-radius: 50%;
+          transform: rotate(45deg);
+        "></div>
+      </div>
+    `;
+
+    const popupHtml = `
+      <div style="font-family: sans-serif; padding: 4px; max-width: 220px;">
+        <strong style="font-size: 13px; color: #0f172a; display: block; margin-bottom: 2px;">${escapeHtml(venue)}</strong>
+        <span style="font-size: 11px; color: #475569; display: block;">${escapeHtml(displayAddressLine)}</span>
+      </div>
+    `;
+
+    const handleResize = () => {
+      if (mapInstanceRef.current) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const inst = mapInstanceRef.current as any;
+        if (typeof inst.invalidateSize === "function") inst.invalidateSize();
+        else if (typeof inst.resize === "function") inst.resize();
+      }
+    };
+    window.addEventListener("resize", handleResize);
+
+    if (activeTileMode === "vector") {
+      import("maplibre-gl").then((maplibregl) => {
+        if (isCancelled || !mapContainerRef.current) return;
+
+        if (mapInstanceRef.current) {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          (mapInstanceRef.current as any).remove();
+          mapInstanceRef.current = null;
+        }
+
+        const map = new maplibregl.Map({
+          container: mapContainerRef.current,
+          style: buildMapLibreStyle(activeTileUrl, activeVectorKind, activeTileTheme.tone),
+          center: [resolvedLng, resolvedLat],
+          zoom: 14.5,
+          scrollZoom: false,
+        });
+
+        map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
+        mapInstanceRef.current = map;
+
+        const markerEl = document.createElement("div");
+        markerEl.innerHTML = pinHtml;
+
+        const popup = new maplibregl.Popup({ offset: 30 }).setHTML(popupHtml);
+        const marker = new maplibregl.Marker({ element: markerEl, anchor: "bottom" })
+          .setLngLat([resolvedLng, resolvedLat])
+          .setPopup(popup)
+          .addTo(map);
+
+        timer1 = setTimeout(() => {
+          if (!isCancelled) map.resize();
+        }, 150);
+
+        if (!hasExactCoords && (address || venue)) {
+          setGeocoding(true);
+          const { primaryQuery, secondaryQuery } = getGeocodeQueries();
+          (async () => {
+            const hit =
+              (await runGeocode(primaryQuery)) ||
+              (secondaryQuery && secondaryQuery !== primaryQuery
+                ? await runGeocode(secondaryQuery)
+                : null);
+            if (!isCancelled && hit && mapInstanceRef.current) {
+              map.setCenter([hit.lon, hit.lat]);
+              marker.setLngLat([hit.lon, hit.lat]);
+              map.resize();
+            }
+            if (!isCancelled) setGeocoding(false);
+          })();
+        }
+      });
+
+      return () => {
+        isCancelled = true;
+        if (timer1) clearTimeout(timer1);
+        window.removeEventListener("resize", handleResize);
+        if (mapInstanceRef.current) {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          (mapInstanceRef.current as any).remove();
+          mapInstanceRef.current = null;
+        }
+      };
+    }
+
+    // Dynamically import Leaflet on client (raster tiles)
     import("leaflet").then((L) => {
       if (isCancelled || !mapContainerRef.current) return;
 
@@ -159,29 +306,7 @@ export default function EventVenueMap({
       // Custom Yellow/Brass SVG Pin Marker
       const customPin = L.divIcon({
         className: "leaflet-custom-marker-pin",
-        html: `
-          <div style="
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            width: 38px;
-            height: 38px;
-            background: #facc15;
-            border: 3px solid #020617;
-            border-radius: 50% 50% 50% 0;
-            transform: rotate(-45deg);
-            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
-            cursor: pointer;
-          ">
-            <div style="
-              width: 14px;
-              height: 14px;
-              background: #020617;
-              border-radius: 50%;
-              transform: rotate(45deg);
-            "></div>
-          </div>
-        `,
+        html: pinHtml,
         iconSize: [38, 38],
         iconAnchor: [19, 38],
         popupAnchor: [0, -38],
@@ -189,14 +314,7 @@ export default function EventVenueMap({
 
       // Marker and Popup
       const marker = L.marker([resolvedLat, resolvedLng], { icon: customPin }).addTo(map);
-      marker.bindPopup(
-        `
-        <div style="font-family: sans-serif; padding: 4px; max-width: 220px;">
-          <strong style="font-size: 13px; color: #0f172a; display: block; margin-bottom: 2px;">${escapeHtml(venue)}</strong>
-          <span style="font-size: 11px; color: #475569; display: block;">${escapeHtml(displayAddressLine)}</span>
-        </div>
-        `
-      );
+      marker.bindPopup(popupHtml);
 
       // Invalidate size in stages to ensure container dimensions are calculated and tiles align
       timer1 = setTimeout(() => {
@@ -224,39 +342,7 @@ export default function EventVenueMap({
       // when explicit numeric coordinates are not saved on the gig.
       if (!hasExactCoords && (address || venue)) {
         setGeocoding(true);
-        const cleanedAddress = (address || "")
-          .replace(/\bAllegheny County,?\s*/gi, "")
-          .replace(/\bUS\b,?\s*/gi, "")
-          .trim();
-        const addressHasCityState = /\b(PA|OH|WV|NY|MD|NJ|VA|DC)\b\.?(\s+\d{5})?/i.test(cleanedAddress);
-        const primaryQuery = cleanedAddress
-          ? !effectiveCity || addressHasCityState || cleanedAddress.toLowerCase().includes(effectiveCity.toLowerCase())
-            ? cleanedAddress
-            : `${cleanedAddress}, ${effectiveCity}`
-          : [venue, effectiveCity].filter(Boolean).join(", ");
-        const secondaryQuery =
-          cleanedAddress && venue ? [venue, effectiveCity || "Pittsburgh, PA"].filter(Boolean).join(", ") : "";
-
-        const runGeocode = async (q: string): Promise<{ lat: number; lon: number } | null> => {
-          try {
-            const res = await fetch(
-              `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=1`,
-              { headers: { "Accept-Language": "en" } }
-            );
-            if (!res.ok) return null;
-            const results = await res.json();
-            if (Array.isArray(results) && results.length > 0) {
-              const lat = parseFloat(results[0].lat);
-              const lon = parseFloat(results[0].lon);
-              if (!Number.isNaN(lat) && !Number.isNaN(lon)) {
-                return { lat, lon };
-              }
-            }
-          } catch {
-            // Fall through to secondary query or fallback coords
-          }
-          return null;
-        };
+        const { primaryQuery, secondaryQuery } = getGeocodeQueries();
 
         (async () => {
           const hit =
@@ -278,14 +364,6 @@ export default function EventVenueMap({
       }
     });
 
-    const handleResize = () => {
-      if (mapInstanceRef.current) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (mapInstanceRef.current as any).invalidateSize();
-      }
-    };
-    window.addEventListener("resize", handleResize);
-
     return () => {
       isCancelled = true;
       if (timer1) clearTimeout(timer1);
@@ -298,7 +376,23 @@ export default function EventVenueMap({
         mapInstanceRef.current = null;
       }
     };
-  }, [mounted, resolvedLat, resolvedLng, venue, address, effectiveCity, displayAddressLine, hasExactCoords, activeTileUrl, activeTileTheme.attribution, activeTileTheme.maxZoom, activeTileTheme.subdomains]);
+  }, [
+    mounted,
+    resolvedLat,
+    resolvedLng,
+    venue,
+    address,
+    effectiveCity,
+    displayAddressLine,
+    hasExactCoords,
+    activeTileMode,
+    activeTileUrl,
+    activeVectorKind,
+    activeTileTheme.tone,
+    activeTileTheme.attribution,
+    activeTileTheme.maxZoom,
+    activeTileTheme.subdomains,
+  ]);
 
   const handleCopyAddress = () => {
     navigator.clipboard.writeText(fullSearchAddress);

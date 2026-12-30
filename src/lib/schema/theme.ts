@@ -16,8 +16,12 @@ export const MapTileThemeIdSchema = z.enum([
 ]);
 export type MapTileThemeId = z.infer<typeof MapTileThemeIdSchema>;
 
+export const CartoTileModeSchema = z.enum(["raster", "vector"]);
+export type CartoTileMode = z.infer<typeof CartoTileModeSchema>;
+
 export const MapTileApiKeysSchema = z.object({
   carto: z.string().default(""),
+  cartoTileMode: CartoTileModeSchema.default("raster"),
   cartoRasterUrl: z.string().default(""),
   cartoVectorUrl: z.string().default(""),
 });
@@ -36,6 +40,7 @@ export interface MapTileThemeOption {
   requiresApiKey?: boolean;
   apiKeyProvider?: "carto";
   cartoStyle?: "dark_all" | "voyager" | "light_all";
+  cartoVectorStyle?: "dark-matter-gl-style" | "voyager-gl-style" | "positron-gl-style";
 }
 
 // Tile coords for Downtown Pittsburgh at zoom 13 (x=2275, y=3089)
@@ -65,6 +70,7 @@ export const MAP_TILE_THEMES: MapTileThemeOption[] = [
     requiresApiKey: true,
     apiKeyProvider: "carto",
     cartoStyle: "dark_all",
+    cartoVectorStyle: "dark-matter-gl-style",
   },
   {
     id: "carto_voyager",
@@ -80,6 +86,7 @@ export const MAP_TILE_THEMES: MapTileThemeOption[] = [
     requiresApiKey: true,
     apiKeyProvider: "carto",
     cartoStyle: "voyager",
+    cartoVectorStyle: "voyager-gl-style",
   },
   {
     id: "carto_positron",
@@ -95,6 +102,7 @@ export const MAP_TILE_THEMES: MapTileThemeOption[] = [
     requiresApiKey: true,
     apiKeyProvider: "carto",
     cartoStyle: "light_all",
+    cartoVectorStyle: "positron-gl-style",
   },
   {
     id: "opentopomap",
@@ -161,33 +169,87 @@ export function buildCartoRasterUrl(
   return key ? appendTileApiKey(tile.url, key) : tile.url;
 }
 
+export function buildCartoVectorUrl(
+  tile: MapTileThemeOption,
+  apiKeys?: Partial<MapTileApiKeys>
+): string {
+  const customVector = (apiKeys?.cartoVectorUrl || "").trim();
+  const key = (apiKeys?.carto || "").trim();
+  const styleToken = tile.cartoVectorStyle || "voyager-gl-style";
+
+  const base =
+    customVector ||
+    `https://basemaps.cartocdn.com/gl/${styleToken}/style.json`;
+
+  const resolved = base
+    .replaceAll("{style}", styleToken)
+    .replaceAll("{rasterStyle}", tile.cartoStyle || "voyager");
+
+  return key ? appendTileApiKey(resolved, key) : resolved;
+}
+
 export function resolveEffectiveMapTile(
   id?: string,
   apiKeys?: Partial<MapTileApiKeys>
 ): {
   tile: MapTileThemeOption;
+  mode: CartoTileMode;
   url: string;
+  vectorKind?: "style" | "mvt";
   usedFallback: boolean;
 } {
   const requested = getMapTileTheme(id);
   if (requested.requiresApiKey) {
     const key = getMapTileApiKey(requested, apiKeys);
     const customRaster = (apiKeys?.cartoRasterUrl || "").trim();
-    if (!key && !customRaster) {
+    const customVector = (apiKeys?.cartoVectorUrl || "").trim();
+    const preferredMode: CartoTileMode = apiKeys?.cartoTileMode === "vector" ? "vector" : "raster";
+    const canUseVector = Boolean(customVector || key);
+    const canUseRaster = Boolean(customRaster || key);
+
+    if (preferredMode === "vector" && canUseVector) {
+      const vectorUrl = buildCartoVectorUrl(requested, apiKeys);
+      const vectorKind = /\.json(\?|$)/i.test(vectorUrl) || vectorUrl.includes("style.json") ? "style" : "mvt";
       return {
-        tile: MAP_TILE_THEMES[0],
-        url: MAP_TILE_THEMES[0].url,
-        usedFallback: true,
+        tile: requested,
+        mode: "vector",
+        url: vectorUrl,
+        vectorKind,
+        usedFallback: false,
       };
     }
+
+    if (canUseRaster) {
+      return {
+        tile: requested,
+        mode: "raster",
+        url: buildCartoRasterUrl(requested, apiKeys),
+        usedFallback: false,
+      };
+    }
+
+    if (canUseVector) {
+      const vectorUrl = buildCartoVectorUrl(requested, apiKeys);
+      const vectorKind = /\.json(\?|$)/i.test(vectorUrl) || vectorUrl.includes("style.json") ? "style" : "mvt";
+      return {
+        tile: requested,
+        mode: "vector",
+        url: vectorUrl,
+        vectorKind,
+        usedFallback: false,
+      };
+    }
+
     return {
-      tile: requested,
-      url: buildCartoRasterUrl(requested, apiKeys),
-      usedFallback: false,
+      tile: MAP_TILE_THEMES[0],
+      mode: "raster",
+      url: MAP_TILE_THEMES[0].url,
+      usedFallback: true,
     };
   }
   return {
     tile: requested,
+    mode: "raster",
     url: requested.url,
     usedFallback: false,
   };
@@ -708,6 +770,7 @@ export const ThemeSchema = z.object({
   mapTileTheme: MapTileThemeIdSchema.default("osm_standard"),
   mapTileApiKeys: MapTileApiKeysSchema.default({
     carto: "",
+    cartoTileMode: "raster",
     cartoRasterUrl: "",
     cartoVectorUrl: "",
   }),
