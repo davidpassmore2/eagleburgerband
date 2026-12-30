@@ -167,7 +167,7 @@ export default function GigsAdminStudioPage() {
     headerImageOverlayOpacity: 0,
     callTime: "5:00 PM",
     downbeat: "6:00 PM",
-    attire: "Eagleburger Yellows & Black",
+    attire: "",
     compensation: 50,
     compensationType: "individual" as GigCompensationType,
     totalFee: 0,
@@ -196,7 +196,7 @@ export default function GigsAdminStudioPage() {
     headerImageOverlayOpacity: 0,
     callTime: "5:00 PM",
     downbeat: "6:00 PM",
-    attire: "Eagleburger Yellows & Black",
+    attire: "",
     compensation: 50,
     compensationType: "individual" as GigCompensationType,
     totalFee: 0,
@@ -539,7 +539,7 @@ export default function GigsAdminStudioPage() {
         headerImageOverlayOpacity: 0,
         callTime: "5:00 PM",
         downbeat: "6:00 PM",
-        attire: "Eagleburger Yellows & Black",
+        attire: "",
         compensation: 50,
         compensationType: "individual",
         totalFee: 0,
@@ -619,7 +619,7 @@ export default function GigsAdminStudioPage() {
       headerImageOverlayOpacity: gig.publicDetails?.headerImageOverlayOpacity ?? 0,
       callTime: gig.internalLogistics?.callTime || "5:00 PM",
       downbeat: gig.internalLogistics?.downbeat || "6:00 PM",
-      attire: gig.internalLogistics?.attire || "Eagleburger Yellows & Black",
+      attire: gig.internalLogistics?.attire || "",
       compensation: gig.internalLogistics?.compensation ?? (compType === "individual" ? 50 : 0),
       compensationType: compType,
       totalFee: gig.financials?.totalFee ?? 0,
@@ -1155,7 +1155,7 @@ export default function GigsAdminStudioPage() {
             </label>
             <textarea
               rows={3}
-              placeholder="e.g. Meet behind the firehouse for tuning at 5:15 PM. Bring water; march is approx 1.5 miles on paved street. Uniform is black pants with yellow band shirts."
+              placeholder="e.g. Meet behind the firehouse for tuning at 5:15 PM. Bring water; march is approx 1.5 miles on paved street."
               value={formData.internalDescription}
               onChange={(e) => setFormData({ ...formData, internalDescription: e.target.value })}
               className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-yellow-400"
@@ -1759,7 +1759,7 @@ export default function GigsAdminStudioPage() {
               </label>
               <textarea
                 rows={3}
-                placeholder="e.g. Meet behind the firehouse for tuning at 5:15 PM. Bring water; march is approx 1.5 miles on paved street. Uniform is black pants with yellow band shirts."
+                placeholder="e.g. Meet behind the firehouse for tuning at 5:15 PM. Bring water; march is approx 1.5 miles on paved street."
                 value={editFormData.internalDescription}
                 onChange={(e) => setEditFormData({ ...editFormData, internalDescription: e.target.value })}
                 className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-yellow-400"

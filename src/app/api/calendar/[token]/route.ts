@@ -71,7 +71,6 @@ export async function GET(
       const callTime = gigData.internalLogistics?.callTime || "TBD";
       const downbeat = gigData.internalLogistics?.downbeat || "TBD";
       const location = gigData.internalLogistics?.unloadingAddress || gigData.publicDetails?.venueAddress || "Pittsburgh, PA";
-      const attire = gigData.internalLogistics?.attire || "Eagleburger Yellows & Black";
       const notes = gigData.internalLogistics?.parkingNotes || "";
       const portalUrl = `${origin}/portal/gigs/${gigId}`;
 
@@ -82,7 +81,6 @@ export async function GET(
         `CALL SHEET: ${title}`,
         `Call Time: ${callTime}`,
         `Downbeat: ${downbeat}`,
-        `Uniform: ${attire}`,
         notes ? `Parking/Logistics: ${notes}` : "",
         `Call Sheet Details: ${portalUrl}`,
       ]

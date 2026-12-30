@@ -43,7 +43,7 @@ const GUIDE_TOPICS: GuideTopic[] = [
     actions: [
       "Fill out display name, instruments, and bio",
       "Enter your phone number & enable SMS dispatch alerts",
-      "Set your band t-shirt & merchandise size for uniform orders",
+      "Set your band t-shirt & merchandise size",
       "Add emergency contact and dietary preferences",
     ],
     linkHref: "/portal/profile",

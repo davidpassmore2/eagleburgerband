@@ -121,7 +121,7 @@ const CATEGORIES = [
     reviewerLabel: "Community Manager",
     icon: MessageSquare,
     color: "text-amber-400 bg-amber-500/10 border-amber-500/30",
-    description: "Share constructive thoughts on rehearsals, uniforms and merchandise, social events, section dynamics, and general band operations.",
+    description: "Share constructive thoughts on rehearsals, merchandise, social events, section dynamics, and general band operations.",
     tip: "Constructive feedback and creative ideas keep our ensemble thriving",
   },
 ];

@@ -76,7 +76,7 @@ export default function DispatchStudioPage() {
   const [sortAsc, setSortAsc] = useState(true);
 
   // Dispatch Form Fields
-  const [uniformBrief, setUniformBrief] = useState("Eagleburger black t-shirt, dark trousers/jeans, comfortable brass marching shoes.");
+  const [uniformBrief] = useState("");
   const [callTimeBrief, setCallTimeBrief] = useState("Call time: 45 min before downbeat for warm-up and chart run-through.");
   const [logisticsBrief, setLogisticsBrief] = useState("Instrument trunk staging near loading dock. Street parking available on side streets.");
 
@@ -265,9 +265,6 @@ Date: ${selectedGig.date}
 Venue: ${selectedGig.venue || "TBD"}
 Schedule: ${callTimeBrief}
 
-UNIFORM / ATTIRE:
-${uniformBrief}
-
 PARKING & LOGISTICS:
 ${logisticsBrief}
 
@@ -275,7 +272,7 @@ CONFIRMED ATTENDEES (${attendingMusicians.length}):
 ${attendingMusicians.map((m) => `• ${m.displayName}`).join("\n")}
 ==================================================
 Questions or late changes? Contact Band Management.`;
-  }, [selectedGig, uniformBrief, callTimeBrief, logisticsBrief, attendingMusicians]);
+  }, [selectedGig, callTimeBrief, logisticsBrief, attendingMusicians]);
 
   if (authLoading || loading) {
     return (
@@ -390,7 +387,7 @@ Questions or late changes? Contact Band Management.`;
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-white">Call Sheet Dispatch</h1>
           <p className="text-xs text-slate-400">
-            Generate and broadcast production digests, dress codes, and arrival instructions to confirmed musicians.
+            Generate and broadcast production digests, schedules, and arrival instructions to confirmed musicians.
           </p>
         </div>
 
@@ -505,18 +502,6 @@ Questions or late changes? Contact Band Management.`;
                     rows={2}
                     value={callTimeBrief}
                     onChange={(e) => setCallTimeBrief(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-yellow-400 font-sans"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-[11px] font-semibold text-slate-300 flex items-center gap-1.5 mb-1">
-                    <Shirt className="w-3.5 h-3.5 text-emerald-400" /> Uniform & Attire Standards
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={uniformBrief}
-                    onChange={(e) => setUniformBrief(e.target.value)}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-yellow-400 font-sans"
                   />
                 </div>
@@ -798,7 +783,7 @@ Questions or late changes? Contact Band Management.`;
               </div>
 
               <div className="bg-amber-500/10 border border-amber-500/20 text-amber-300 p-2.5 rounded-xl text-[11px] leading-relaxed">
-                ℹ️ Each confirmed musician will receive a branded HTML call sheet with staging directions, attire instructions, downbeat times, and a one-click link to the Music Vault repertoire.
+                ℹ️ Each confirmed musician will receive a branded HTML call sheet with staging directions, downbeat times, and a one-click link to the Music Vault repertoire.
               </div>
             </div>
 

@@ -129,7 +129,6 @@ export default function CalendarSubscribeModal({ isOpen, onClose }: Props) {
         const callTime = gigData.internalLogistics?.callTime || "TBD";
         const downbeat = gigData.internalLogistics?.downbeat || "TBD";
         const location = gigData.internalLogistics?.unloadingAddress || gigData.publicDetails?.venueAddress || "Pittsburgh, PA";
-        const attire = gigData.internalLogistics?.attire || "Eagleburger Yellows & Black";
         const notes = gigData.internalLogistics?.parkingNotes || "";
         const portalUrl = `${baseUrl}/portal/gigs/${gigId}`;
 
@@ -140,7 +139,6 @@ export default function CalendarSubscribeModal({ isOpen, onClose }: Props) {
           `CALL SHEET: ${title}`,
           `Call Time: ${callTime}`,
           `Downbeat: ${downbeat}`,
-          `Uniform: ${attire}`,
           notes ? `Parking/Logistics: ${notes}` : "",
           `Call Sheet Details: ${portalUrl}`,
         ]
@@ -239,7 +237,7 @@ export default function CalendarSubscribeModal({ isOpen, onClose }: Props) {
             </div>
             <div>
               <h2 className="text-base font-bold text-white">Live Gig Calendar Feed</h2>
-              <p className="text-[11px] text-slate-400">Subscribe once to sync call times, addresses, and attire</p>
+              <p className="text-[11px] text-slate-400">Subscribe once to sync call times and venue addresses</p>
             </div>
           </div>
           <button type="button" onClick={onClose} className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition cursor-pointer">
@@ -372,7 +370,7 @@ export default function CalendarSubscribeModal({ isOpen, onClose }: Props) {
             <HelpCircle className="w-3.5 h-3.5 text-amber-400" /> Subscription Notes:
           </div>
           <ul className="list-disc list-inside space-y-1 pl-1">
-            <li><strong>Live Updates:</strong> Call times, downbeats, venue notes, and attire updates will refresh automatically on your calendar.</li>
+            <li><strong>Live Updates:</strong> Call times, downbeats, and venue notes will refresh automatically on your calendar.</li>
             <li><strong>RSVP Sync:</strong> When you mark a gig <strong>In</strong> or <strong>Probable</strong>, it appears on your subscribed feed on the next sync.</li>
           </ul>
         </div>

@@ -272,16 +272,6 @@ export default function PortalDayEventsModal({
                         )}
                       </div>
                     </div>
-
-                    <div className="sm:col-span-2 flex items-start gap-2 bg-black/20 p-2.5 rounded-lg border border-white/5">
-                      <Sparkles className="w-3.5 h-3.5 text-purple-400 shrink-0 mt-0.5" />
-                      <div>
-                        <div className="text-[10px] uppercase font-bold text-slate-400 font-mono">
-                          Attire &amp; Uniform
-                        </div>
-                        <div className="text-white">{attire}</div>
-                      </div>
-                    </div>
                   </div>
 
                   {/* Interactive RSVP Action Controls */}

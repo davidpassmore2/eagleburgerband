@@ -81,7 +81,7 @@ function NotFoundContent() {
     },
     {
       title: "Gig Schedule & Call Times",
-      description: "Lineups, itineraries, locations, and uniform requirements.",
+      description: "Lineups, itineraries, and locations.",
       href: "/portal/gigs",
       icon: Calendar,
       accent: "text-emerald-400 group-hover:border-emerald-400/40",

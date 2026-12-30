@@ -81,7 +81,7 @@ export const PORTAL_SECTIONS: PortalSectionInfo[] = [
       },
       {
         title: "Review Gig Call Sheets",
-        description: "Access complete call sheets with schedules, map links, uniform requirements, and logistics notes.",
+        description: "Access complete call sheets with schedules, map links, and logistics notes.",
       },
       {
         title: "My Availability & Blackouts",
@@ -98,7 +98,7 @@ export const PORTAL_SECTIONS: PortalSectionInfo[] = [
     category: "Personnel & Attendance",
     title: "Personnel & Attendance",
     badge: "Band Roster",
-    description: "Musician roster, section assignments, personal profile settings, attendance records, and uniform sizes.",
+    description: "Musician roster, section assignments, personal profile settings, attendance records, and shirt sizes.",
     icon: Users,
     href: "/portal/sections/personnel-attendance",
     colorScheme: {
@@ -122,7 +122,7 @@ export const PORTAL_SECTIONS: PortalSectionInfo[] = [
       },
       {
         title: "Manage Sections & Inventory",
-        description: "Section leaders and admins can oversee section roll calls, uniform shirt sizes, and band-owned equipment.",
+        description: "Section leaders and admins can oversee section roll calls, shirt sizes, and band-owned equipment.",
       },
     ],
   },

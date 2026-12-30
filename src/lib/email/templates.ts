@@ -84,11 +84,11 @@ export const EMAIL_TEMPLATES: Record<EmailTemplateType, TemplateDefinition> = {
     title: "Upcoming Gig Briefing & Call Sheet",
     badge: "Call Sheet Dispatch",
     badgeColor: "bg-amber-500/10 text-amber-400 border-amber-500/20",
-    description: "Detailed performance itinerary, downbeat, staging location, map coordinates, uniform, and setlist notes.",
+    description: "Detailed performance itinerary, downbeat, staging location, map coordinates, and setlist notes.",
     defaultSubject: "Gig Briefing & Call Sheet: {{gig_title}} — {{gig_date}}",
     defaultHtmlBody: `<h2>Performance Call Sheet: {{gig_title}}</h2>
 <p>Hey Musicians,</p>
-<p>Here are the finalized logistics for our upcoming appearance at <strong>{{gig_title}}</strong> on <strong>{{gig_date}}</strong>. Please review all call times, staging locations, and uniform requirements carefully.</p>
+<p>Here are the finalized logistics for our upcoming appearance at <strong>{{gig_title}}</strong> on <strong>{{gig_date}}</strong>. Please review all call times and staging locations carefully.</p>
 
 <table style="width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 13px;">
   <tr style="border-bottom: 1px solid #334155;">
@@ -112,11 +112,6 @@ export const EMAIL_TEMPLATES: Record<EmailTemplateType, TemplateDefinition> = {
     <td style="padding: 8px 0; color: #f8fafc;">{{staging_address}}</td>
   </tr>
 </table>
-
-<div style="background-color: #1e293b; padding: 14px; border-radius: 8px; margin: 16px 0;">
-  <p style="margin: 0 0 6px 0; font-size: 13px; color: #f59e0b;"><strong>Attire Guidelines:</strong></p>
-  <p style="margin: 0; font-size: 12px; color: #cbd5e1;">Official Eagleburger black performance shirt, dark jeans or trousers, brass sunglasses, and sturdy marching sneakers.</p>
-</div>
 
 <p style="text-align: center; margin: 24px 0;">
   <a href="https://eagleburgerband.org/portal/gigs" style="background-color: #f59e0b; color: #020617; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 14px; display: inline-block;">
@@ -426,12 +421,6 @@ export function renderCallSheetEmail(params: {
       </table>
     </div>
 
-    ${params.attire ? `
-    <div style="background-color: #1e293b; padding: 14px; border-radius: 8px; margin: 16px 0; border-left: 4px solid #f59e0b;">
-      <p style="margin: 0; font-size: 13px; color: #f59e0b;"><strong>Attire Guidelines:</strong></p>
-      <p style="margin: 4px 0 0 0; font-size: 13px; color: #cbd5e1;">${escapeHtml(params.attire)}</p>
-    </div>` : ""}
-
     ${params.notes ? `
     <div style="background-color: #1e293b; padding: 14px; border-radius: 8px; margin: 16px 0;">
       <p style="margin: 0; font-size: 13px; color: #94a3b8;"><strong>Special Instructions:</strong></p>
@@ -689,12 +678,6 @@ export function renderGigConfirmedEmail(params: {
         </tr>
       </table>
     </div>
-
-    ${params.attire ? `
-    <div style="background-color: #1e293b; padding: 14px; border-radius: 8px; margin: 16px 0; border-left: 4px solid #f59e0b;">
-      <p style="margin: 0; font-size: 13px; color: #f59e0b;"><strong>Attire Guidelines:</strong></p>
-      <p style="margin: 4px 0 0 0; font-size: 13px; color: #cbd5e1;">${escapeHtml(params.attire)}</p>
-    </div>` : ""}
 
     ${params.notes ? `
     <div style="background-color: #1e293b; padding: 14px; border-radius: 8px; margin: 16px 0;">

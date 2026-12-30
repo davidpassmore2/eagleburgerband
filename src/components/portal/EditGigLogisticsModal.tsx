@@ -200,18 +200,7 @@ export default function EditGigLogisticsModal({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-slate-400 uppercase font-bold mb-1">Attire / Uniform</label>
-                <input
-                  type="text"
-                  required
-                  value={attire}
-                  onChange={(e) => setAttire(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-white focus:outline-none focus:border-yellow-400"
-                />
-              </div>
-
+            <div className="grid grid-cols-1 gap-3">
               <div>
                 <label className="block text-slate-400 uppercase font-bold mb-1">Compensation Model</label>
                 <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-950 border border-slate-800 rounded-lg">

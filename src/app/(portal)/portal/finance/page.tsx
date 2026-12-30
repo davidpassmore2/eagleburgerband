@@ -101,7 +101,7 @@ export const CATEGORY_LABELS: Record<string, string> = {
   merchandise: "Merchandise",
   admin_software: "Software & Web Admin",
   sheet_music: "Sheet Music & Charts",
-  uniforms_attire: "Uniforms & Band Attire",
+  uniforms_attire: "Band Merchandise & Apparel",
   charitable_giving: "Charitable Philanthropy",
   other: "Other Expense",
 };
@@ -1432,7 +1432,7 @@ function FinanceHubContent() {
                 -${totalOutflows.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </div>
               <p className="text-[11px] text-slate-400">
-                Equipment repairs, travel gas, band lunch, practice space, and uniforms.
+                Equipment repairs, travel gas, band lunch, practice space, and merchandise.
               </p>
             </div>
 
@@ -4099,7 +4099,7 @@ function FinanceHubContent() {
                       <option value="gear_repairs">Gear &amp; Equipment Repairs</option>
                       <option value="rehearsal_space">Rehearsal Rental</option>
                       <option value="sheet_music">Sheet Music &amp; Arrangements</option>
-                      <option value="uniforms_attire">Uniforms &amp; Attire</option>
+                      <option value="uniforms_attire">Merchandise &amp; Apparel</option>
                       <option value="merchandise">Merch Production</option>
                       <option value="admin_software">Software &amp; Web Admin</option>
                       <option value="charitable_giving">Charitable Philanthropy</option>

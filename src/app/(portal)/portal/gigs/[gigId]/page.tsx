@@ -635,7 +635,7 @@ export default function MusicianGigDetailPage() {
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3.5 shadow-md">
           <div className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center justify-between">
             <span className="flex items-center gap-2">
-              <DollarSign className="w-4 h-4 text-yellow-400" /> Attire & Compensation
+              <DollarSign className="w-4 h-4 text-yellow-400" /> Compensation
             </span>
             {(() => {
               const compType =
@@ -665,11 +665,6 @@ export default function MusicianGigDetailPage() {
           </div>
 
           <div className="space-y-2 text-xs text-slate-300">
-            <div>
-              <strong className="text-white">Attire:</strong>{" "}
-              {gig.internalLogistics?.attire || "Yellows & Black"}
-            </div>
-
             {(() => {
               const compType =
                 gig.internalLogistics?.compensationType ||
@@ -1232,7 +1227,7 @@ export default function MusicianGigDetailPage() {
             <MessageSquare className="w-4 h-4 text-yellow-400" /> Musician Discussion & Gig Notes
           </h2>
           <p className="text-xs text-slate-400 mt-1">
-            Coordinate carpools, confirm gear/attire, ask questions, or leave notes for bandmates regarding this performance.
+            Coordinate carpools, confirm gear, ask questions, or leave notes for bandmates regarding this performance.
           </p>
         </div>
         <CommentsStream

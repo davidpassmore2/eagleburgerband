@@ -41,7 +41,7 @@ export default function PortalErrorBoundary({
     },
     {
       title: "Gig Schedule & Calls",
-      description: "Upcoming performances, call times, and uniform details.",
+      description: "Upcoming performances and call times.",
       href: "/portal/gigs",
       icon: Calendar,
       accent: "text-emerald-400 group-hover:border-emerald-400/40",

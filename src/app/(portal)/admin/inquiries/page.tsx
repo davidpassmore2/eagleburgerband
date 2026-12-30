@@ -211,7 +211,7 @@ export default function InquiriesAdminPage() {
           title: inq.eventTitle,
           callTime: inq.startTime || "TBD",
           downbeat: inq.startTime || "TBD",
-          attire: "Eagleburger Yellows & Black",
+          attire: "",
           unloadingAddress: inq.venueAddress || inq.venue,
           parkingNotes: "Street parking or venue lot",
           compensation: inq.budget ? Math.floor(inq.budget / 10) : 0,

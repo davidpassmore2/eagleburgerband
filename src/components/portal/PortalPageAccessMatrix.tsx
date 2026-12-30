@@ -116,7 +116,7 @@ export const ROLE_METADATA: Record<Role, RoleMeta> = {
     title: "Equipment Quartermaster",
     badge: "Gear Custody",
     target: "Quartermasters & Drum Techs",
-    description: "Band instruments, marching drums, banners, uniforms, and maintenance checkout logs.",
+    description: "Band instruments, marching drums, banners, and maintenance checkout logs.",
     colorClass: "bg-orange-400/10 text-orange-400 border-orange-400/30",
   },
   member: {
