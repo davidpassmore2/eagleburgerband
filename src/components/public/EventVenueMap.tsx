@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import "leaflet/dist/leaflet.css";
 import { MapPin, Navigation, ExternalLink, Check, Copy } from "lucide-react";
+import { escapeHtml } from "@/lib/security/escapeHtml";
 
 interface EventVenueMapProps {
   venue: string;
@@ -18,8 +19,10 @@ const KNOWN_PITTSBURGH_VENUES: Record<string, [number, number]> = {
   "mattress factory": [40.4572, -80.0125],
   "sampsonia": [40.4572, -80.0125],
   "mexican war streets": [40.4566, -80.0094],
-  "allegheny": [40.4566, -80.0094],
+  "allegheny commons": [40.4535, -80.0090],
+  "allegheny center": [40.4525, -80.0038],
   "north side": [40.4533, -80.0076],
+  "allentown": [40.4220, -79.9923],
   "pnc park": [40.4469, -80.0057],
   "acrisure": [40.4468, -80.0158],
   "point state park": [40.4417, -80.0076],
@@ -72,13 +75,18 @@ export default function EventVenueMap({
     () => false
   );
 
-  // Determine latitude & longitude using location clues and landmark dictionary
-  const locationClues = `${venue || ""} ${address || ""} ${city || ""}`.toLowerCase();
+  // Determine latitude & longitude using explicit coordinates first,
+  // then neighborhood/landmark fallback while still running exact Nominatim lookup.
+  const locationClues = `${venue || ""} ${address || ""} ${city || ""}`
+    .toLowerCase()
+    .replace(/\ballegheny county\b/g, "");
   let resolvedLat = coordinates?.lat || 40.4406;
   let resolvedLng = coordinates?.lng || -79.9959;
 
-  let hasExactCoords = Boolean(
+  const hasExactCoords = Boolean(
     coordinates &&
+    Number.isFinite(coordinates.lat) &&
+    Number.isFinite(coordinates.lng) &&
     !(coordinates.lat === 40.4406 && coordinates.lng === -79.9959)
   );
 
@@ -87,7 +95,6 @@ export default function EventVenueMap({
       if (locationClues.includes(key)) {
         resolvedLat = coords[0];
         resolvedLng = coords[1];
-        hasExactCoords = true;
         break;
       }
     }
@@ -164,8 +171,8 @@ export default function EventVenueMap({
       marker.bindPopup(
         `
         <div style="font-family: sans-serif; padding: 4px; max-width: 220px;">
-          <strong style="font-size: 13px; color: #0f172a; display: block; margin-bottom: 2px;">${venue}</strong>
-          <span style="font-size: 11px; color: #475569; display: block;">${address ? address + ", " : ""}${city}</span>
+          <strong style="font-size: 13px; color: #0f172a; display: block; margin-bottom: 2px;">${escapeHtml(venue)}</strong>
+          <span style="font-size: 11px; color: #475569; display: block;">${address ? escapeHtml(address) + ", " : ""}${escapeHtml(city)}</span>
         </div>
         `
       );
@@ -192,9 +199,17 @@ export default function EventVenueMap({
         }
       }, 1000);
 
-      // Nominatim background lookup if no exact match
+      // Nominatim background lookup whenever explicit numeric coordinates are not saved
       if (!hasExactCoords && (address || venue)) {
-        const queryStr = address ? `${address}, ${city}` : `${venue}, ${city}`;
+        const cleanedAddress = (address || "")
+          .replace(/\bAllegheny County,?\s*/gi, "")
+          .replace(/\bUS\b,?\s*/gi, "")
+          .trim();
+        const queryStr = cleanedAddress
+          ? cleanedAddress.toLowerCase().includes((city || "").toLowerCase())
+            ? cleanedAddress
+            : `${cleanedAddress}, ${city}`
+          : `${venue}, ${city}`;
         fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(queryStr)}&limit=1`, {
           headers: { "Accept-Language": "en" },
         })
