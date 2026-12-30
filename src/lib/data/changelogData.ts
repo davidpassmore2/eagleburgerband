@@ -7,6 +7,22 @@ export interface StageChangelogItem {
 
 export const STAGE_CHANGELOG: StageChangelogItem[] = [
   {
+    stage: 68,
+    title: "Song Catalog Overhaul, Dedicated Song Pages, Setlist Taxonomy & Notification Bell Fixes",
+    category: "Music Catalog, Setlists, Taxonomy, Notifications & Public Intake",
+    accomplishments: [
+      "Added CTA buttons to all three 'Need Quick Answers?' cards on the public /contact page (/book, /join, /testimonials) with optional ctaText/ctaHref fields in FeatureItemSchema, CMS Studio editor controls, and hydrateContactPathCtas() for backward compatibility.",
+      "Fixed manager notification bell and Notifications Studio (/portal/notifications) so public gig booking inquiries (status: new/pending/reviewing), contact form submissions (status: new/unread), and pending testimonials immediately notify the appropriate managers with document-ID dismissal tracking and latest submission previews.",
+      "Redesigned the Notifications & Inbox Manager Action Queue into full-width portal list cards with search, activity timestamps, and directional sorting (Date, Priority, Title).",
+      "Separated 'Add New Song' from 'Suggest a Song' in the Song Catalog (/portal/library), wiring the manager/admin 'Add New Song' button directly to the catalog creation modal while keeping member suggestions clearly routed to /admin/suggestions.",
+      "Standardized all songs around the 5 canonical categories (A List, B List, In Development, On the Bubble, Junk Pile) in TuneSchema with top-prominence grouped display, collapsible category sections with song counts, and a separate tag filter.",
+      "Created dedicated song detail pages (/portal/library/[tuneId]) featuring embedded song comments streams, Google Drive parent folder and individual chart sections, audio sample playback, star ratings, voting, and inline editing for key, tempo, time signature, and tags.",
+      "Added admin-editable Google Drive folder URLs for both the master Song Catalog and each of the 5 song categories (stored in system_config/catalog_settings via CatalogSettingsSchema).",
+      "Upgraded the Setlist Studio (/admin/setlists) with admin-editable categories (system_config/setlist_settings) and full setlist tag support with quick-add chips and filtering.",
+      "Created the Admin Taxonomy & Tag Manager (/admin/taxonomy) allowing admins to view, add, rename, and delete canonical tags across the global registry, songs, and setlists.",
+    ],
+  },
+  {
     stage: 67,
     title: "Gig Studio Tab Defaults, Chronological Sorting & Completed Event Governance",
     category: "Gig Administration, Scheduling UX & Event Lifecycle",
