@@ -54,6 +54,8 @@ import {
   ExternalLink,
   FolderOpen,
   Save,
+  ChevronDown,
+  ChevronRight,
 } from "lucide-react";
 import Link from "next/link";
 import TuneCommentsModal from "@/components/portal/TuneCommentsModal";
@@ -186,6 +188,15 @@ export default function UnifiedRepertoireLibraryPage() {
   const [editingCategoryDrive, setEditingCategoryDrive] = useState<TuneCategory | null>(null);
   const [categoryDriveDraft, setCategoryDriveDraft] = useState("");
   const [savingCategoryDrive, setSavingCategoryDrive] = useState(false);
+
+  // Collapsible Category Sections State
+  const [collapsedCategories, setCollapsedCategories] = useState<Record<string, boolean>>({});
+  const toggleCategoryCollapse = (catId: TuneCategory) => {
+    setCollapsedCategories((prev) => ({
+      ...prev,
+      [catId]: !prev[catId],
+    }));
+  };
 
   const [tunes, setTunes] = useState<UnifiedTune[]>([]);
   const [members, setMembers] = useState<MemberOption[]>([]);
@@ -995,30 +1006,43 @@ export default function UnifiedRepertoireLibraryPage() {
           const isEditingThisCatDrive = editingCategoryDrive === meta.id;
           const isSafeCatDriveUrl =
             catDriveUrl.startsWith("https://") || catDriveUrl.startsWith("http://");
+          const isCollapsed = Boolean(collapsedCategories[meta.id]);
 
           return (
             <section key={meta.id} aria-label={meta.label} className="space-y-3">
-              {/* Prominent Category Header Banner */}
+              {/* Prominent Collapsible Category Header Banner */}
               <div className={`border rounded-2xl p-4 space-y-3 ${catStyle.banner}`}>
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-start sm:items-center gap-3 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => toggleCategoryCollapse(meta.id)}
+                    aria-expanded={!isCollapsed}
+                    className="flex items-start sm:items-center gap-3 min-w-0 flex-1 text-left cursor-pointer group"
+                  >
                     <div className={`p-2 rounded-xl bg-slate-950/70 border shrink-0 ${catStyle.badge}`}>
                       {getCategoryIcon(meta.id, "w-5 h-5")}
                     </div>
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h2 className={`text-base sm:text-lg font-extrabold uppercase tracking-wide ${catStyle.heading}`}>
+                        <h2 className={`text-base sm:text-lg font-extrabold uppercase tracking-wide group-hover:underline ${catStyle.heading}`}>
                           {meta.label}
                         </h2>
-                        <span className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded-full border ${catStyle.countPill}`}>
+                        <span className={`text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full border ${catStyle.countPill}`}>
                           {items.length} {items.length === 1 ? "song" : "songs"}
+                        </span>
+                        <span className="text-slate-400 group-hover:text-white transition inline-flex items-center">
+                          {isCollapsed ? (
+                            <ChevronRight className="w-4 h-4" />
+                          ) : (
+                            <ChevronDown className="w-4 h-4" />
+                          )}
                         </span>
                       </div>
                       <p className="text-xs text-slate-300 mt-0.5 leading-relaxed">
                         {meta.description}
                       </p>
                     </div>
-                  </div>
+                  </button>
 
                   {/* Category Google Drive Folder Controls */}
                   {(isSafeCatDriveUrl || userIsAdmin) && !isEditingThisCatDrive && (
@@ -1090,8 +1114,8 @@ export default function UnifiedRepertoireLibraryPage() {
                 )}
               </div>
 
-              {/* Category Songs List */}
-              {items.length > 0 ? (
+              {/* Category Songs List (Collapsible) */}
+              {!isCollapsed && (items.length > 0 ? (
                 <div className="flex flex-col gap-3">
                   {items.map((tune) => {
                     const norm = normalizeSongTitle(tune.title);
@@ -1339,7 +1363,7 @@ export default function UnifiedRepertoireLibraryPage() {
                 <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-8 text-center text-xs text-slate-400">
                   No songs currently in <strong className="text-white">{meta.label}</strong> matching your filters.
                 </div>
-              )}
+              ))}
             </section>
           );
         })}
