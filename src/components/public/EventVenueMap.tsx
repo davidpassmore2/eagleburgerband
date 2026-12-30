@@ -69,6 +69,7 @@ export default function EventVenueMap({
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<unknown>(null);
   const [copied, setCopied] = useState(false);
+  const [geocoding, setGeocoding] = useState(false);
   const mounted = useSyncExternalStore(
     () => () => {},
     () => true,
@@ -87,14 +88,12 @@ export default function EventVenueMap({
   const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullSearchAddress)}`;
   const appleMapsUrl = `https://maps.apple.com/?q=${encodeURIComponent(fullSearchAddress)}`;
 
-  // Determine latitude & longitude using explicit coordinates first,
-  // then neighborhood/landmark fallback while still running exact Nominatim lookup.
+  // 1. Always prefer explicit numeric coordinates stored on the gig.
+  // 2. Otherwise, geocode the exact given address / intersection / venue via Nominatim first,
+  //    using KNOWN_PITTSBURGH_VENUES strictly as a last-resort fallback if geocoding returns nothing.
   const locationClues = `${venue || ""} ${address || ""} ${city || ""}`
     .toLowerCase()
     .replace(/\ballegheny county\b/g, "");
-  let resolvedLat = coordinates?.lat || 40.4406;
-  let resolvedLng = coordinates?.lng || -79.9959;
-
   const hasExactCoords = Boolean(
     coordinates &&
     Number.isFinite(coordinates.lat) &&
@@ -102,15 +101,18 @@ export default function EventVenueMap({
     !(coordinates.lat === 40.4406 && coordinates.lng === -79.9959)
   );
 
-  if (!hasExactCoords) {
-    for (const [key, coords] of Object.entries(KNOWN_PITTSBURGH_VENUES)) {
-      if (locationClues.includes(key)) {
-        resolvedLat = coords[0];
-        resolvedLng = coords[1];
-        break;
-      }
+  let fallbackLat = 40.4406;
+  let fallbackLng = -79.9959;
+  for (const [key, coords] of Object.entries(KNOWN_PITTSBURGH_VENUES)) {
+    if (locationClues.includes(key)) {
+      fallbackLat = coords[0];
+      fallbackLng = coords[1];
+      break;
     }
   }
+
+  const resolvedLat = hasExactCoords ? coordinates!.lat : fallbackLat;
+  const resolvedLng = hasExactCoords ? coordinates!.lng : fallbackLng;
 
   useEffect(() => {
     if (!mounted || !mapContainerRef.current) return;
@@ -211,38 +213,61 @@ export default function EventVenueMap({
         }
       }, 1000);
 
-      // Nominatim background lookup whenever explicit numeric coordinates are not saved
+      // Always prioritize live Nominatim geocoding for the given address/intersection/venue
+      // when explicit numeric coordinates are not saved on the gig.
       if (!hasExactCoords && (address || venue)) {
+        setGeocoding(true);
         const cleanedAddress = (address || "")
           .replace(/\bAllegheny County,?\s*/gi, "")
           .replace(/\bUS\b,?\s*/gi, "")
           .trim();
         const addressHasCityState = /\b(PA|OH|WV|NY|MD|NJ|VA|DC)\b\.?(\s+\d{5})?/i.test(cleanedAddress);
-        const queryStr = cleanedAddress
-          ? !city || addressHasCityState || cleanedAddress.toLowerCase().includes(city.toLowerCase())
+        const primaryQuery = cleanedAddress
+          ? !effectiveCity || addressHasCityState || cleanedAddress.toLowerCase().includes(effectiveCity.toLowerCase())
             ? cleanedAddress
-            : `${cleanedAddress}, ${city}`
-          : [venue, city].filter(Boolean).join(", ");
-        fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(queryStr)}&limit=1`, {
-          headers: { "Accept-Language": "en" },
-        })
-          .then((res) => res.json())
-          .then((results) => {
-            if (!isCancelled && results && results.length > 0 && mapInstanceRef.current) {
+            : `${cleanedAddress}, ${effectiveCity}`
+          : [venue, effectiveCity].filter(Boolean).join(", ");
+        const secondaryQuery =
+          cleanedAddress && venue ? [venue, effectiveCity || "Pittsburgh, PA"].filter(Boolean).join(", ") : "";
+
+        const runGeocode = async (q: string): Promise<{ lat: number; lon: number } | null> => {
+          try {
+            const res = await fetch(
+              `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=1`,
+              { headers: { "Accept-Language": "en" } }
+            );
+            if (!res.ok) return null;
+            const results = await res.json();
+            if (Array.isArray(results) && results.length > 0) {
               const lat = parseFloat(results[0].lat);
               const lon = parseFloat(results[0].lon);
-              if (!isNaN(lat) && !isNaN(lon)) {
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                const m = mapInstanceRef.current as any;
-                m.setView([lat, lon], 15);
-                marker.setLatLng([lat, lon]);
-                m.invalidateSize();
+              if (!Number.isNaN(lat) && !Number.isNaN(lon)) {
+                return { lat, lon };
               }
             }
-          })
-          .catch(() => {
-            // Non-blocking fallback
-          });
+          } catch {
+            // Fall through to secondary query or fallback coords
+          }
+          return null;
+        };
+
+        (async () => {
+          const hit =
+            (await runGeocode(primaryQuery)) ||
+            (secondaryQuery && secondaryQuery !== primaryQuery
+              ? await runGeocode(secondaryQuery)
+              : null);
+          if (!isCancelled && hit && mapInstanceRef.current) {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const m = mapInstanceRef.current as any;
+            m.setView([hit.lat, hit.lon], 15);
+            marker.setLatLng([hit.lat, hit.lon]);
+            m.invalidateSize();
+          }
+          if (!isCancelled) {
+            setGeocoding(false);
+          }
+        })();
       }
     });
 
@@ -266,7 +291,7 @@ export default function EventVenueMap({
         mapInstanceRef.current = null;
       }
     };
-    }, [mounted, resolvedLat, resolvedLng, venue, address, city, displayAddressLine, hasExactCoords]);
+  }, [mounted, resolvedLat, resolvedLng, venue, address, effectiveCity, displayAddressLine, hasExactCoords]);
 
   const handleCopyAddress = () => {
     navigator.clipboard.writeText(fullSearchAddress);
@@ -322,6 +347,11 @@ export default function EventVenueMap({
         {!mounted && (
           <div className="absolute inset-0 flex items-center justify-center text-xs text-slate-500 font-mono animate-pulse">
             Initializing OpenStreetMap...
+          </div>
+        )}
+        {mounted && geocoding && (
+          <div className="absolute top-3 right-3 z-[400] px-2.5 py-1 rounded-lg bg-slate-950/90 border border-slate-700 text-[11px] font-mono text-yellow-400 shadow-lg">
+            Locating venue...
           </div>
         )}
         <div ref={mapContainerRef} className="w-full h-full z-10" />
