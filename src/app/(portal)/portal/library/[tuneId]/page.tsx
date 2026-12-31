@@ -1,9 +1,11 @@
 "use client";
 
 import React, { useEffect, useState, useRef } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
+  collection,
+  deleteDoc,
   doc,
   onSnapshot,
   setDoc,
@@ -16,8 +18,11 @@ import { canManageCatalog, isAdmin } from "@/lib/auth/permissions";
 import {
   TuneCategory,
   TuneStatus,
+  TUNE_CATEGORIES,
   TUNE_CATEGORY_MAP,
   normalizeTuneCategory,
+  getLegacyStatusForCategory,
+  getLegacyLifecycleForCategory,
   calculateTuneScore,
   ChartAttachment,
   CatalogSettingsSchema,
@@ -50,8 +55,16 @@ import {
   MessageSquare,
   Edit3,
   Save,
+  Plus,
+  Trash2,
   X,
 } from "lucide-react";
+
+interface SectionOption {
+  id: string;
+  name: string;
+  order: number;
+}
 
 interface SongDetailData {
   id: string;
@@ -141,24 +154,43 @@ function getSafeExternalUrl(url?: string): string | null {
 
 export default function SongDetailPage() {
   const params = useParams();
+  const router = useRouter();
   const tuneId = typeof params?.tuneId === "string" ? decodeURIComponent(params.tuneId) : "";
   const { profile, firebaseUser, loading: authLoading } = useAuth();
   const currentUserId = firebaseUser?.uid || profile?.uid || "";
   const canManage = Boolean(profile && (canManageCatalog(profile) || isAdmin(profile)));
 
   const [song, setSong] = useState<SongDetailData | null>(null);
+  const [sections, setSections] = useState<SectionOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
-  // Inline Metadata Editor State (Key, Tempo, Time Signature, Tags)
+  // Full Song Metadata Editor State
   const [isEditingMeta, setIsEditingMeta] = useState(false);
   const [savingMeta, setSavingMeta] = useState(false);
+  const [editTitle, setEditTitle] = useState("");
+  const [editArtist, setEditArtist] = useState("");
+  const [editArranger, setEditArranger] = useState("");
+  const [editCategory, setEditCategory] = useState<TuneCategory>("a_list");
   const [editKeySignature, setEditKeySignature] = useState("");
   const [editTempoBpm, setEditTempoBpm] = useState<string>("120");
   const [editMeter, setEditMeter] = useState("4/4");
   const [editTags, setEditTags] = useState("");
+  const [editAudioUrl, setEditAudioUrl] = useState("");
+  const [editChartLead, setEditChartLead] = useState("");
+  const [editNotes, setEditNotes] = useState("");
+
+  // Parent Chart Folder & Section Charts Editor State
+  const [isEditingParentFolder, setIsEditingParentFolder] = useState(false);
+  const [parentFolderDraft, setParentFolderDraft] = useState("");
+  const [savingParentFolder, setSavingParentFolder] = useState(false);
+  const [newChartSectionId, setNewChartSectionId] = useState("full_score");
+  const [newChartPartName, setNewChartPartName] = useState("");
+  const [newChartKey, setNewChartKey] = useState("");
+  const [newChartUrl, setNewChartUrl] = useState("");
+  const [savingChart, setSavingChart] = useState(false);
 
   // Catalog-level & category-level parent Google Drive folder URLs
   const [catalogDriveUrl, setCatalogDriveUrl] = useState("");
@@ -182,6 +214,28 @@ export default function SongDetailPage() {
         }
       },
       (err) => console.warn("Catalog settings listener notice:", err)
+    );
+    return () => unsub();
+  }, []);
+
+  // Subscribe to Band Sections for section chart linking
+  useEffect(() => {
+    const unsub = onSnapshot(
+      collection(db, "sections"),
+      (snap) => {
+        const list: SectionOption[] = [];
+        snap.forEach((d) => {
+          const data = d.data();
+          list.push({
+            id: d.id,
+            name: typeof data.name === "string" && data.name.trim() ? data.name : d.id,
+            order: typeof data.order === "number" ? data.order : 99,
+          });
+        });
+        list.sort((a, b) => a.order - b.order);
+        setSections(list);
+      },
+      (err) => console.warn("Sections listener notice:", err)
     );
     return () => unsub();
   }, []);
@@ -358,16 +412,28 @@ export default function SongDetailPage() {
 
   const handleOpenMetaEditor = () => {
     if (!song) return;
+    setEditTitle(song.title || "");
+    setEditArtist(song.artist || "");
+    setEditArranger(song.arranger || "");
+    setEditCategory(song.category);
     setEditKeySignature(song.keySignature || "");
     setEditTempoBpm(String(song.tempoBpm || 120));
     setEditMeter(song.meter || "4/4");
     setEditTags((song.tags || []).join(", "));
+    setEditAudioUrl(song.audioSampleUrl || "");
+    setEditChartLead(song.chartContactName || "");
+    setEditNotes(song.notes || "");
     setIsEditingMeta(true);
   };
 
   const handleSaveMeta = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!song) return;
+    if (!song || !canManage) return;
+    const safeTitle = editTitle.trim();
+    if (!safeTitle) {
+      toast.error("Song title is required.");
+      return;
+    }
     setSavingMeta(true);
     try {
       const parsedBpm = Number(editTempoBpm);
@@ -382,6 +448,13 @@ export default function SongDetailPage() {
       await setDoc(
         doc(db, "tunes", song.id),
         {
+          title: safeTitle,
+          artist: editArtist.trim(),
+          originalArtist: editArtist.trim(),
+          arranger: editArranger.trim(),
+          category: editCategory,
+          status: getLegacyStatusForCategory(editCategory),
+          lifecycleStatus: getLegacyLifecycleForCategory(editCategory),
           key: safeKey,
           keySignature: safeKey,
           tempoBpm: safeBpm,
@@ -389,17 +462,127 @@ export default function SongDetailPage() {
           meter: safeMeter,
           timeSignature: safeMeter,
           tags: parsedTags,
+          audioSampleUrl: editAudioUrl.trim(),
+          audioReferenceUrl: editAudioUrl.trim(),
+          chartContactName: editChartLead.trim(),
+          notes: editNotes.trim(),
           updatedAt: new Date().toISOString(),
         },
         { merge: true }
       );
-      toast.success("Song details updated.");
+      toast.success("Song metadata updated.");
       setIsEditingMeta(false);
     } catch (err) {
       console.error("Failed to update song details:", err);
       toast.error("Failed to update song details.");
     } finally {
       setSavingMeta(false);
+    }
+  };
+
+  const handleDeleteSong = async () => {
+    if (!song || !canManage) return;
+    if (!confirm(`Delete "${song.title}" from the song catalog? This cannot be undone.`)) return;
+    try {
+      await deleteDoc(doc(db, "tunes", song.id));
+      toast.success(`Deleted "${song.title}".`);
+      router.push("/portal/library");
+    } catch (err) {
+      console.error("Failed to delete song:", err);
+      toast.error("Failed to delete song.");
+    }
+  };
+
+  const handleSaveParentFolder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!song || !canManage) return;
+    const trimmed = parentFolderDraft.trim();
+    if (trimmed && !/^https?:\/\//i.test(trimmed)) {
+      toast.error("Please enter a valid http:// or https:// folder URL.");
+      return;
+    }
+    setSavingParentFolder(true);
+    try {
+      await setDoc(
+        doc(db, "tunes", song.id),
+        {
+          parentChartFolderUrl: trimmed,
+          driveLink: trimmed,
+          updatedAt: new Date().toISOString(),
+        },
+        { merge: true }
+      );
+      toast.success(trimmed ? "Parent chart folder URL saved." : "Parent chart folder URL cleared.");
+      setIsEditingParentFolder(false);
+    } catch (err) {
+      console.error("Failed to save parent chart folder:", err);
+      toast.error("Failed to save parent chart folder URL.");
+    } finally {
+      setSavingParentFolder(false);
+    }
+  };
+
+  const handleAddSectionChart = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!song || !canManage) return;
+    const safePart = newChartPartName.trim();
+    const safeUrl = newChartUrl.trim();
+    if (!safePart) {
+      toast.error("Please enter a chart or part name.");
+      return;
+    }
+    if (!/^https?:\/\//i.test(safeUrl)) {
+      toast.error("Please enter a valid http:// or https:// chart URL.");
+      return;
+    }
+
+    const attachment: ChartAttachment = {
+      sectionId: newChartSectionId || "full_score",
+      partName: safePart,
+      fileUrl: safeUrl,
+      key: newChartKey.trim(),
+    };
+
+    setSavingChart(true);
+    try {
+      await setDoc(
+        doc(db, "tunes", song.id),
+        {
+          chartAttachments: [...song.chartAttachments, attachment],
+          updatedAt: new Date().toISOString(),
+        },
+        { merge: true }
+      );
+      setNewChartPartName("");
+      setNewChartKey("");
+      setNewChartUrl("");
+      toast.success(`Added chart "${safePart}".`);
+    } catch (err) {
+      console.error("Failed to add section chart:", err);
+      toast.error("Failed to add section chart.");
+    } finally {
+      setSavingChart(false);
+    }
+  };
+
+  const handleRemoveSectionChart = async (index: number) => {
+    if (!song || !canManage) return;
+    const target = song.chartAttachments[index];
+    if (!target) return;
+    if (!confirm(`Remove chart "${target.partName}"?`)) return;
+    try {
+      await setDoc(
+        doc(db, "tunes", song.id),
+        {
+          chartAttachments: song.chartAttachments.filter((_, i) => i !== index),
+          updatedAt: new Date().toISOString(),
+        },
+        { merge: true }
+      );
+      toast.success(`Removed "${target.partName}".`);
+    } catch (err) {
+      console.error("Failed to remove chart:", err);
+      toast.error("Failed to remove chart.");
     }
   };
 
@@ -532,10 +715,21 @@ export default function SongDetailPage() {
                 type="button"
                 onClick={handleOpenMetaEditor}
                 className="px-3.5 py-2 rounded-xl border border-slate-700 bg-slate-950 hover:bg-slate-800 text-slate-200 hover:text-yellow-400 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
-                title="Edit Key, Tempo, Time Signature, and Tags"
+                title="Edit song metadata"
               >
                 <Edit3 className="w-3.5 h-3.5 text-yellow-400" />
-                <span>Edit Details</span>
+                <span>Edit Song</span>
+              </button>
+            )}
+            {canManage && (
+              <button
+                type="button"
+                onClick={handleDeleteSong}
+                className="px-3 py-2 rounded-xl border border-slate-800 bg-slate-950 hover:border-rose-500/40 hover:bg-rose-500/10 text-rose-400 hover:text-rose-300 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+                title="Delete Song"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Delete</span>
               </button>
             )}
 
@@ -593,15 +787,16 @@ export default function SongDetailPage() {
           </div>
         </div>
 
-        {/* Inline Editor for Key, Tempo, Time Signature & Tags */}
+        {/* Full Song Metadata Editor */}
         {canManage && isEditingMeta && (
           <form
+            id="metadata"
             onSubmit={handleSaveMeta}
             className="bg-slate-950/90 border border-yellow-400/30 rounded-xl p-4 space-y-4"
           >
             <div className="flex items-center justify-between border-b border-slate-800 pb-2">
               <span className="text-xs font-bold text-yellow-400 uppercase tracking-wider">
-                Manage Key, Tempo, Signature &amp; Tags
+                Edit Song Metadata
               </span>
               <button
                 type="button"
@@ -611,6 +806,61 @@ export default function SongDetailPage() {
               >
                 <X className="w-4 h-4" />
               </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="text-[11px] font-semibold text-slate-300 block mb-1">
+                  Title *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                  className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-yellow-400"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-slate-300 block mb-1">
+                  Category
+                </label>
+                <select
+                  value={editCategory}
+                  onChange={(e) => setEditCategory(e.target.value as TuneCategory)}
+                  className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-yellow-400"
+                >
+                  {TUNE_CATEGORIES.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-slate-300 block mb-1">
+                  Artist
+                </label>
+                <input
+                  type="text"
+                  placeholder="Original artist / composer"
+                  value={editArtist}
+                  onChange={(e) => setEditArtist(e.target.value)}
+                  className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-yellow-400"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-slate-300 block mb-1">
+                  Arranger
+                </label>
+                <input
+                  type="text"
+                  placeholder="Arranger name"
+                  value={editArranger}
+                  onChange={(e) => setEditArranger(e.target.value)}
+                  className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-yellow-400"
+                />
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -654,6 +904,33 @@ export default function SongDetailPage() {
               </div>
             </div>
 
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="text-[11px] font-semibold text-slate-300 block mb-1">
+                  Chart Lead
+                </label>
+                <input
+                  type="text"
+                  placeholder="Member name"
+                  value={editChartLead}
+                  onChange={(e) => setEditChartLead(e.target.value)}
+                  className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-yellow-400"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-slate-300 block mb-1">
+                  Audio Reference URL
+                </label>
+                <input
+                  type="url"
+                  placeholder="https://..."
+                  value={editAudioUrl}
+                  onChange={(e) => setEditAudioUrl(e.target.value)}
+                  className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-yellow-400"
+                />
+              </div>
+            </div>
+
             <div>
               <label className="text-[11px] font-semibold text-slate-300 block mb-1">
                 Tags (comma-separated)
@@ -683,6 +960,19 @@ export default function SongDetailPage() {
               )}
             </div>
 
+            <div>
+              <label className="text-[11px] font-semibold text-slate-300 block mb-1">
+                Arrangement &amp; Rehearsal Notes
+              </label>
+              <textarea
+                rows={3}
+                value={editNotes}
+                onChange={(e) => setEditNotes(e.target.value)}
+                placeholder="Form, road map, cue notes, rehearsal tips..."
+                className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-yellow-400"
+              />
+            </div>
+
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
               <button
                 type="button"
@@ -697,7 +987,7 @@ export default function SongDetailPage() {
                 className="px-4 py-1.5 rounded-lg text-xs font-bold bg-yellow-400 hover:bg-yellow-300 text-slate-950 flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer"
               >
                 {savingMeta ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-                <span>Save Details</span>
+                <span>Save Metadata</span>
               </button>
             </div>
           </form>
@@ -748,7 +1038,7 @@ export default function SongDetailPage() {
       </div>
 
       {/* Charts & Google Drive Resources Section */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4 shadow-xl">
+      <div id="charts" className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5 shadow-xl scroll-mt-6">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
           <div>
             <h2 className="text-base font-bold text-white flex items-center gap-2">
@@ -756,43 +1046,85 @@ export default function SongDetailPage() {
               Charts &amp; Google Drive Resources
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              Access the parent Google Drive chart folder and individual instrument charts.
+              Access the parent chart folder and section charts for this song.
             </p>
           </div>
-          {canManage && (
-            <Link
-              href="/portal/library"
-              className="text-xs font-bold text-yellow-400 hover:text-yellow-300 transition"
-            >
-              Edit in Song Catalog &rarr;
-            </Link>
-          )}
         </div>
 
-        {/* Parent Chart Folder */}
-        <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-start gap-3 min-w-0">
-            <div className="p-2 rounded-lg bg-yellow-400/10 border border-yellow-400/20 text-yellow-400 shrink-0">
-              <FolderOpen className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-xs font-bold text-white">Parent Chart Folder (Google Drive)</div>
-              <p className="text-[11px] text-slate-400 truncate mt-0.5">
-                {parentFolderHref || "No parent Google Drive folder linked yet."}
-              </p>
-            </div>
-          </div>
+        {/* Parent Chart Folder (Editable for Managers) */}
+        <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-4 space-y-3">
+          {canManage && isEditingParentFolder ? (
+            <form onSubmit={handleSaveParentFolder} className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+              <div className="flex items-center gap-1.5 shrink-0 text-xs font-bold text-white">
+                <FolderOpen className="w-4 h-4 text-yellow-400" />
+                <span>Parent Folder URL:</span>
+              </div>
+              <input
+                type="url"
+                value={parentFolderDraft}
+                onChange={(e) => setParentFolderDraft(e.target.value)}
+                placeholder="https://drive.google.com/drive/folders/..."
+                className="flex-1 bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-yellow-400"
+              />
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="submit"
+                  disabled={savingParentFolder}
+                  className="px-3 py-2 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-bold text-xs flex items-center gap-1 transition disabled:opacity-50 cursor-pointer"
+                >
+                  {savingParentFolder ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                  <span>Save</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsEditingParentFolder(false)}
+                  className="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          ) : (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-3 min-w-0">
+                <div className="p-2 rounded-lg bg-yellow-400/10 border border-yellow-400/20 text-yellow-400 shrink-0">
+                  <FolderOpen className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-white">Parent Chart Folder URL</div>
+                  <p className="text-[11px] text-slate-400 truncate mt-0.5">
+                    {parentFolderHref || "No parent Google Drive folder linked yet."}
+                  </p>
+                </div>
+              </div>
 
-          {parentFolderHref && (
-            <a
-              href={parentFolderHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-bold text-xs transition shrink-0"
-            >
-              <span>Open in Google Drive</span>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </a>
+              <div className="flex items-center gap-2 shrink-0">
+                {parentFolderHref && (
+                  <a
+                    href={parentFolderHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-bold text-xs transition shrink-0"
+                  >
+                    <span>Open Folder</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
+                {canManage && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setParentFolderDraft(song.parentChartFolderUrl || song.driveLink || "");
+                      setIsEditingParentFolder(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 hover:text-yellow-400 font-bold text-xs transition cursor-pointer"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                    <span>{parentFolderHref ? "Edit Folder" : "Set Folder URL"}</span>
+                  </button>
+                )}
+              </div>
+            </div>
           )}
         </div>
 
@@ -838,16 +1170,93 @@ export default function SongDetailPage() {
           </div>
         )}
 
-        {/* Individual Charts List */}
-        <div className="space-y-2">
+        {/* Section Charts List & Add Form */}
+        <div className="space-y-3">
           <div className="text-xs font-mono uppercase tracking-wider text-slate-400 font-bold">
-            Individual Part Charts ({song.chartAttachments.length})
+            Section Charts ({song.chartAttachments.length})
           </div>
+
+          {canManage && (
+            <form
+              onSubmit={handleAddSectionChart}
+              className="bg-slate-950/70 border border-slate-800 rounded-xl p-3.5 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end"
+            >
+              <div className="sm:col-span-3">
+                <label className="text-[10px] font-semibold text-slate-400 block mb-1">
+                  Section
+                </label>
+                <select
+                  value={newChartSectionId}
+                  onChange={(e) => setNewChartSectionId(e.target.value)}
+                  className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-yellow-400"
+                >
+                  <option value="full_score">Full Score / General</option>
+                  {sections.map((sec) => (
+                    <option key={sec.id} value={sec.id}>
+                      {sec.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="sm:col-span-3">
+                <label className="text-[10px] font-semibold text-slate-400 block mb-1">
+                  Chart / Part Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newChartPartName}
+                  onChange={(e) => setNewChartPartName(e.target.value)}
+                  placeholder="e.g. Trumpet 1"
+                  className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-yellow-400"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="text-[10px] font-semibold text-slate-400 block mb-1">
+                  Key (optional)
+                </label>
+                <input
+                  type="text"
+                  value={newChartKey}
+                  onChange={(e) => setNewChartKey(e.target.value)}
+                  placeholder="e.g. Bb"
+                  className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-yellow-400"
+                />
+              </div>
+              <div className="sm:col-span-4 flex gap-2 items-end">
+                <div className="flex-1 min-w-0">
+                  <label className="text-[10px] font-semibold text-slate-400 block mb-1">
+                    Chart URL *
+                  </label>
+                  <input
+                    type="url"
+                    required
+                    value={newChartUrl}
+                    onChange={(e) => setNewChartUrl(e.target.value)}
+                    placeholder="https://drive.google.com/..."
+                    className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-yellow-400"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={savingChart}
+                  className="px-3 py-2 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-bold text-xs flex items-center gap-1 transition disabled:opacity-50 cursor-pointer shrink-0"
+                >
+                  {savingChart ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
+                  <span>Add</span>
+                </button>
+              </div>
+            </form>
+          )}
 
           {song.chartAttachments.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {song.chartAttachments.map((chart, idx) => {
                 const safeHref = getSafeExternalUrl(chart.fileUrl);
+                const sectionLabel =
+                  chart.sectionId === "full_score"
+                    ? "Full Score / General"
+                    : sections.find((s) => s.id === chart.sectionId)?.name || chart.sectionId;
                 return (
                   <div
                     key={`${chart.sectionId}-${chart.partName}-${idx}`}
@@ -858,29 +1267,41 @@ export default function SongDetailPage() {
                       <div className="min-w-0">
                         <div className="text-xs font-bold text-white truncate">{chart.partName}</div>
                         <div className="text-[10px] font-mono text-slate-400 truncate">
-                          {chart.sectionId}
+                          {sectionLabel}
                           {chart.key ? ` • ${chart.key}` : ""}
                         </div>
                       </div>
                     </div>
-                    {safeHref && (
-                      <a
-                        href={safeHref}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-[11px] font-bold text-yellow-400 hover:text-yellow-300 shrink-0"
-                      >
-                        <span>Open</span>
-                        <ExternalLink className="w-3 h-3" />
-                      </a>
-                    )}
+                    <div className="flex items-center gap-2 shrink-0">
+                      {safeHref && (
+                        <a
+                          href={safeHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-yellow-400 hover:text-yellow-300"
+                        >
+                          <span>Open</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
+                      {canManage && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveSectionChart(idx)}
+                          className="text-slate-500 hover:text-rose-400 p-1 rounded transition cursor-pointer"
+                          title={`Remove ${chart.partName}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 );
               })}
             </div>
           ) : (
             <div className="bg-slate-950/40 border border-dashed border-slate-800 rounded-xl p-4 text-xs text-slate-400">
-              No individual Google Drive part charts have been linked yet. Use the parent chart folder above when available — individual chart linking will be managed here as charts are added.
+              No section charts have been linked yet. Use the form above (for managers) or open the parent chart folder.
             </div>
           )}
         </div>

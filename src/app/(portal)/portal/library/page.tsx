@@ -492,25 +492,6 @@ export default function UnifiedRepertoireLibraryPage() {
     setIsEditorOpen(true);
   };
 
-  // Open Edit Modal
-  const handleOpenEditModal = (tune: UnifiedTune) => {
-    setEditingTune(tune);
-    setFormTitle(tune.title);
-    setFormArtist(tune.artist || tune.originalArtist || "");
-    setFormArranger(tune.arranger || "");
-    setFormKeySignature(tune.keySignature || "Bb Major");
-    setFormTempoBpm(tune.tempoBpm || 120);
-    setFormMeter(tune.meter || tune.timeSignature || "4/4");
-    setFormCategory(tune.category || normalizeTuneCategory(undefined, tune.status, tune.lifecycleStatus));
-    setFormDriveLink(tune.driveLink || "");
-    setFormParentChartFolderUrl(tune.parentChartFolderUrl || "");
-    setFormAudioSampleUrl(tune.audioSampleUrl || tune.audioReferenceUrl || "");
-    setFormChartContactUid(tune.chartContactUid || "");
-    setFormTags((tune.tags || []).join(", "));
-    setFormNotes(tune.notes || "");
-    setIsEditorOpen(true);
-  };
-
   // Save Chart (Create or Update)
   const handleSaveTune = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1356,15 +1337,14 @@ export default function UnifiedRepertoireLibraryPage() {
 
                             {canManage && (
                               <div className="flex items-center gap-1.5 pl-1.5 border-l border-slate-800">
-                                <button
-                                  type="button"
-                                  onClick={() => handleOpenEditModal(tune)}
-                                  className="px-2.5 py-1.5 rounded-lg bg-slate-950 text-slate-200 hover:text-white border border-slate-800 hover:border-slate-600 hover:bg-slate-800 transition flex items-center gap-1.5 text-xs font-semibold cursor-pointer"
-                                  title="Edit Chart Metadata"
+                                <Link
+                                  href={`/portal/library/${tune.id}`}
+                                  className="px-2.5 py-1.5 rounded-lg bg-slate-950 text-slate-200 hover:text-white border border-slate-800 hover:border-slate-600 hover:bg-slate-800 transition flex items-center gap-1.5 text-xs font-semibold"
+                                  title="Edit song metadata and charts on the song page"
                                 >
                                   <Edit3 className="w-3.5 h-3.5" />
                                   <span>Edit</span>
-                                </button>
+                                </Link>
                                 <button
                                   type="button"
                                   onClick={() => handleDeleteTune(tune.id, tune.title)}
