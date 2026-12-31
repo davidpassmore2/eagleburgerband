@@ -1108,7 +1108,7 @@ export default function UnifiedRepertoireLibraryPage() {
 
               {/* Category Songs List (Collapsible) */}
               {!isCollapsed && (items.length > 0 ? (
-                <div className="flex flex-col gap-3">
+                <div className="flex flex-col gap-3 pl-4 sm:pl-6 ml-2 sm:ml-4 border-l-2 border-slate-800/70">
                   {items.map((tune) => {
                     const norm = normalizeSongTitle(tune.title);
                     const stat = analytics[norm];
