@@ -830,127 +830,127 @@ export default function UnifiedRepertoireLibraryPage() {
 
       </div>
 
-      {/* Master Song Catalog Google Drive Folder Bar */}
-      {(catalogDriveUrl || userIsAdmin) && (
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-sm">
-          {isEditingCatalogDrive && userIsAdmin ? (
-            <form onSubmit={handleSaveCatalogDriveUrl} className="flex flex-col sm:flex-row sm:items-center gap-3">
-              <div className="flex items-center gap-2 shrink-0">
-                <FolderOpen className="w-4 h-4 text-yellow-400" />
-                <span className="text-xs font-bold text-white">Catalog Drive Folder URL:</span>
-              </div>
-              <input
-                type="url"
-                value={catalogDriveDraft}
-                onChange={(e) => setCatalogDriveDraft(e.target.value)}
-                placeholder="https://drive.google.com/drive/folders/..."
-                className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-yellow-400"
-              />
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="submit"
-                  disabled={savingCatalogDrive}
-                  className="px-3.5 py-2 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer"
-                >
-                  {savingCatalogDrive ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-                  <span>Save</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsEditingCatalogDrive(false)}
-                  className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs transition cursor-pointer"
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
-          ) : (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="p-2 rounded-xl bg-yellow-400/10 border border-yellow-400/20 text-yellow-400 shrink-0">
-                  <FolderOpen className="w-4 h-4" />
+      {/* Consolidated Master Drive Folder & Category Filter Card */}
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3.5 shadow-sm">
+        {(catalogDriveUrl || userIsAdmin) && (
+          <div>
+            {isEditingCatalogDrive && userIsAdmin ? (
+              <form onSubmit={handleSaveCatalogDriveUrl} className="flex flex-col sm:flex-row sm:items-center gap-3">
+                <div className="flex items-center gap-2 shrink-0">
+                  <FolderOpen className="w-4 h-4 text-yellow-400" />
+                  <span className="text-xs font-bold text-white">Catalog Drive Folder URL:</span>
                 </div>
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-white">
-                    Parent Song Catalog Google Drive Folder
-                  </div>
-                  <p className="text-[11px] text-slate-400 truncate">
-                    {catalogDriveUrl || "No master Google Drive folder URL configured yet."}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                {catalogDriveUrl && (catalogDriveUrl.startsWith("https://") || catalogDriveUrl.startsWith("http://")) && (
-                  <a
-                    href={catalogDriveUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-yellow-400/10 hover:bg-yellow-400/20 border border-yellow-400/30 text-yellow-400 font-bold text-xs transition"
+                <input
+                  type="url"
+                  value={catalogDriveDraft}
+                  onChange={(e) => setCatalogDriveDraft(e.target.value)}
+                  placeholder="https://drive.google.com/drive/folders/..."
+                  className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-yellow-400"
+                />
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="submit"
+                    disabled={savingCatalogDrive}
+                    className="px-3.5 py-2 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer"
                   >
-                    <span>Open Folder</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                )}
-                {userIsAdmin && (
+                    {savingCatalogDrive ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                    <span>Save</span>
+                  </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      setCatalogDriveDraft(catalogDriveUrl);
-                      setIsEditingCatalogDrive(true);
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 hover:text-yellow-400 font-bold text-xs transition cursor-pointer"
+                    onClick={() => setIsEditingCatalogDrive(false)}
+                    className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs transition cursor-pointer"
                   >
-                    <Edit3 className="w-3.5 h-3.5" />
-                    <span>{catalogDriveUrl ? "Edit Folder" : "Set Folder URL"}</span>
+                    Cancel
                   </button>
-                )}
+                </div>
+              </form>
+            ) : (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="p-2 rounded-xl bg-yellow-400/10 border border-yellow-400/20 text-yellow-400 shrink-0">
+                    <FolderOpen className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-white">
+                      Parent Song Catalog Google Drive Folder
+                    </div>
+                    <p className="text-[11px] text-slate-400 truncate">
+                      {catalogDriveUrl || "No master Google Drive folder URL configured yet."}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  {catalogDriveUrl && (catalogDriveUrl.startsWith("https://") || catalogDriveUrl.startsWith("http://")) && (
+                    <a
+                      href={catalogDriveUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-yellow-400/10 hover:bg-yellow-400/20 border border-yellow-400/30 text-yellow-400 font-bold text-xs transition"
+                    >
+                      <span>Open Folder</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  )}
+                  {userIsAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCatalogDriveDraft(catalogDriveUrl);
+                        setIsEditingCatalogDrive(true);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 hover:text-yellow-400 font-bold text-xs transition cursor-pointer"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      <span>{catalogDriveUrl ? "Edit Folder" : "Set Folder URL"}</span>
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Filter Toolbar (Strictly the 5 Official Categories + Separate Tag Filter) */}
-      <div className="space-y-2.5 bg-slate-950/60 border border-slate-800/80 rounded-2xl p-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* Official Song Category Tabs */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setCategoryFilter("all")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition border cursor-pointer ${
-                categoryFilter === "all"
-                  ? "bg-yellow-400 text-slate-950 border-yellow-400 font-black"
-                  : "bg-slate-900 text-slate-300 border-slate-800 hover:text-white"
-              }`}
-            >
-              All ({tunes.length})
-            </button>
-
-            {TUNE_CATEGORIES.map((cat) => {
-              const style = CATEGORY_STYLES[cat.id];
-              const isSelected = categoryFilter === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => setCategoryFilter(cat.id)}
-                  title={cat.description}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 border cursor-pointer ${
-                    isSelected ? style.tabActive : style.tabInactive
-                  }`}
-                >
-                  {getCategoryIcon(cat.id)}
-                  <span>{cat.label}</span>
-                  <span className="opacity-80 font-mono text-[11px]">
-                    ({categoryCounts[cat.id] || 0})
-                  </span>
-                </button>
-              );
-            })}
+            )}
           </div>
+        )}
 
+        {/* Official Song Category Tabs */}
+        <div
+          className={`flex flex-wrap items-center gap-1.5 ${
+            catalogDriveUrl || userIsAdmin ? "pt-3.5 border-t border-slate-800/80" : ""
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => setCategoryFilter("all")}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition border cursor-pointer ${
+              categoryFilter === "all"
+                ? "bg-yellow-400 text-slate-950 border-yellow-400 font-black"
+                : "bg-slate-950/70 text-slate-300 border-slate-800 hover:text-white"
+            }`}
+          >
+            All ({tunes.length})
+          </button>
+
+          {TUNE_CATEGORIES.map((cat) => {
+            const style = CATEGORY_STYLES[cat.id];
+            const isSelected = categoryFilter === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setCategoryFilter(cat.id)}
+                title={cat.description}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 border cursor-pointer ${
+                  isSelected ? style.tabActive : style.tabInactive
+                }`}
+              >
+                {getCategoryIcon(cat.id)}
+                <span>{cat.label}</span>
+                <span className="opacity-80 font-mono text-[11px]">
+                  ({categoryCounts[cat.id] || 0})
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
