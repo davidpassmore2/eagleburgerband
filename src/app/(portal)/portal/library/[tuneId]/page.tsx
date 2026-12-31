@@ -63,6 +63,11 @@ interface SectionOption {
   order: number;
 }
 
+interface MemberOption {
+  uid: string;
+  displayName: string;
+}
+
 interface SongDetailData {
   id: string;
   title: string;
@@ -159,6 +164,7 @@ export default function SongDetailPage() {
 
   const [song, setSong] = useState<SongDetailData | null>(null);
   const [sections, setSections] = useState<SectionOption[]>([]);
+  const [activeMembers, setActiveMembers] = useState<MemberOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -207,6 +213,41 @@ export default function SongDetailPage() {
         setSections(list);
       },
       (err) => console.warn("Sections listener notice:", err)
+    );
+    return () => unsub();
+  }, []);
+
+  // Subscribe to active members for Chart Lead selector
+  useEffect(() => {
+    const unsub = onSnapshot(
+      collection(db, "users"),
+      (snap) => {
+        const list: MemberOption[] = [];
+        const seen = new Set<string>();
+        snap.forEach((d) => {
+          if (seen.has(d.id)) return;
+          seen.add(d.id);
+          const data = d.data();
+          const status = typeof data.status === "string" ? data.status.toLowerCase() : "active";
+          if (
+            data.isActive === false ||
+            status === "inactive" ||
+            status === "disabled" ||
+            status === "archived"
+          ) {
+            return;
+          }
+          const name =
+            data.displayName ||
+            data.name ||
+            data.email?.split("@")[0] ||
+            "Unnamed Member";
+          list.push({ uid: d.id, displayName: name });
+        });
+        list.sort((a, b) => a.displayName.localeCompare(b.displayName));
+        setActiveMembers(list);
+      },
+      (err) => console.warn("Active members listener notice:", err)
     );
     return () => unsub();
   }, []);
@@ -416,6 +457,10 @@ export default function SongDetailPage() {
         .map((t) => t.trim())
         .filter(Boolean);
 
+      const selectedLead = activeMembers.find(
+        (m) => m.displayName === editChartLead.trim()
+      );
+
       await setDoc(
         doc(db, "tunes", song.id),
         {
@@ -435,6 +480,7 @@ export default function SongDetailPage() {
           tags: parsedTags,
           audioSampleUrl: editAudioUrl.trim(),
           audioReferenceUrl: editAudioUrl.trim(),
+          chartContactUid: selectedLead?.uid || "",
           chartContactName: editChartLead.trim(),
           notes: editNotes.trim(),
           updatedAt: new Date().toISOString(),
@@ -878,13 +924,25 @@ export default function SongDetailPage() {
                 <label className="text-[11px] font-semibold text-slate-300 block mb-1">
                   Chart Lead
                 </label>
-                <input
-                  type="text"
-                  placeholder="Member name"
+                <select
+                  aria-label="Chart Lead"
                   value={editChartLead}
                   onChange={(e) => setEditChartLead(e.target.value)}
-                  className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-yellow-400"
-                />
+                  className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-yellow-400"
+                >
+                  <option value="">-- Unassigned --</option>
+                  {editChartLead &&
+                    !activeMembers.some((m) => m.displayName === editChartLead) && (
+                      <option value={editChartLead}>
+                        {editChartLead} (Legacy)
+                      </option>
+                    )}
+                  {activeMembers.map((member) => (
+                    <option key={member.uid} value={member.displayName}>
+                      {member.displayName}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div>
                 <label className="text-[11px] font-semibold text-slate-300 block mb-1">
