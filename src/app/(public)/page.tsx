@@ -34,9 +34,18 @@ export default function PublicHomePage() {
       ? [...pageData.sections].sort((a, b) => a.order - b.order)
       : DEFAULT_SYSTEM_PAGES.home.sections;
 
+  const normalizeBandName = (text: string) =>
+    text.replace(/\bthe\s+eagleburger\s+band\b/gi, "Eagleburger Band");
+
   const seo = pageData?.seo;
-  const seoTitle = seo?.metaTitle?.trim() || "Eagleburger Band | Pittsburgh High-Energy Street Brass";
-  const seoDesc = seo?.metaDescription?.trim() || pageData?.description || "The Eagleburger Band brings high-energy acoustic street brass and drum powerhouse excitement to parades, festivals, and celebrations across Western PA.";
+  const seoTitle = normalizeBandName(
+    seo?.metaTitle?.trim() || "Eagleburger Band | Pittsburgh High-Energy Street Brass"
+  );
+  const seoDesc = normalizeBandName(
+    seo?.metaDescription?.trim() ||
+      pageData?.description ||
+      "Eagleburger Band brings high-energy acoustic street brass and drum powerhouse excitement to parades, festivals, and celebrations across Western PA."
+  );
   const keywords = seo?.keywords?.trim() || "brass band, pittsburgh street music, mobile brass, parade band, live music pittsburgh";
   const canonicalUrl = seo?.canonicalUrl?.trim() || "https://eagleburgerband.com";
   const ogImage = seo?.ogImageUrl?.trim() || "";
@@ -90,9 +99,12 @@ export default function PublicHomePage() {
 
       {/* Render All Dynamic Sections */}
       <div>
-        {sectionsToRender.map((section) => (
-          <PublicSectionRenderer key={section.id} section={section} />
-        ))}
+        {sectionsToRender.map((section) => {
+          const normalizedSection = JSON.parse(
+            JSON.stringify(section).replace(/\bthe\s+eagleburger\s+band\b/gi, "Eagleburger Band")
+          ) as typeof section;
+          return <PublicSectionRenderer key={section.id} section={normalizedSection} />;
+        })}
       </div>
     </div>
   );

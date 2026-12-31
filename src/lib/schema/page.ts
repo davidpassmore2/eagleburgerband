@@ -35,7 +35,7 @@ export const FeatureItemSchema = z.object({
 });
 
 export const FeaturesSectionSchema = z.object({
-  title: z.string().default("Why Book the Eagleburger Band?"),
+  title: z.string().default("Why Book Eagleburger Band?"),
   subtitle: z.string().default("Mobile, acoustic, and always electrifying."),
   items: z.array(FeatureItemSchema).default(() => [
     {
@@ -64,7 +64,7 @@ export const FeaturesSectionSchema = z.object({
 
 export const GigFeedPreviewSectionSchema = z.object({
   title: z.string().default("Upcoming Gigs"),
-  subtitle: z.string().default("Catch the Eagleburger Band live on the streets and stages of Pittsburgh"),
+  subtitle: z.string().default("Catch Eagleburger Band live on the streets and stages of Pittsburgh"),
   maxItems: z.number().default(3),
   showVenueAddress: z.boolean().default(true),
   showTicketLinks: z.boolean().default(true),
@@ -319,7 +319,7 @@ export const DEFAULT_SYSTEM_PAGES: Record<SystemPageId, ContentPage> = {
     id: "home",
     slug: "home",
     title: "Home",
-    description: "The Eagleburger Band brings high-energy acoustic street brass and drum powerhouse excitement to parades, festivals, and celebrations across Western PA.",
+    description: "Eagleburger Band brings high-energy acoustic street brass and drum powerhouse excitement to parades, festivals, and celebrations across Western PA.",
     isPublished: true,
     headerImage: {
       imageUrl: "",
@@ -334,7 +334,7 @@ export const DEFAULT_SYSTEM_PAGES: Record<SystemPageId, ContentPage> = {
     },
     seo: {
       metaTitle: "Eagleburger Band | Pittsburgh High-Energy Street Brass",
-      metaDescription: "The Eagleburger Band brings high-energy acoustic street brass and drum powerhouse excitement to parades, festivals, and celebrations across Western PA.",
+      metaDescription: "Eagleburger Band brings high-energy acoustic street brass and drum powerhouse excitement to parades, festivals, and celebrations across Western PA.",
       keywords: "brass band, pittsburgh street music, mobile brass, parade band, live music pittsburgh",
       structuredDataType: "MusicGroup",
     },
@@ -360,7 +360,7 @@ export const DEFAULT_SYSTEM_PAGES: Record<SystemPageId, ContentPage> = {
         order: 2,
         mediaHighlight: {
           title: "Live on the March",
-          description: "Watch the Eagleburger Band bring the energy to Millvale Music Festival - possibly for the last time!",
+          description: "Watch Eagleburger Band bring the energy to Millvale Music Festival - possibly for the last time!",
           mediaType: "youtube",
           url: "https://www.youtube.com/watch?v=dNK6hFhC-D8",
           caption: "2025 Millvale Music Festival — Brass & Battery & Fire in the Ravine",
@@ -371,7 +371,7 @@ export const DEFAULT_SYSTEM_PAGES: Record<SystemPageId, ContentPage> = {
         type: "features",
         order: 3,
         features: {
-          title: "Why Book the Eagleburger Band?",
+          title: "Why Book Eagleburger Band?",
           subtitle: "Mobile, acoustic, and always electrifying.",
           items: [
             {
@@ -398,7 +398,7 @@ export const DEFAULT_SYSTEM_PAGES: Record<SystemPageId, ContentPage> = {
         order: 4,
         gigFeedPreview: {
           title: "Upcoming Gigs",
-          subtitle: "Catch the Eagleburger Band live on the streets and stages of Pittsburgh",
+          subtitle: "Catch Eagleburger Band live on the streets and stages of Pittsburgh",
           maxItems: 3,
           showVenueAddress: true,
           showTicketLinks: true,

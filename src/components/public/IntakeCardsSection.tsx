@@ -45,7 +45,7 @@ export default function IntakeCardsSection({
       title: "Leave a Testimonial",
       icon: MessageSquareHeart,
       description:
-        "Caught the Eagleburger Band marching in full stride or hired us for your gathering? Share your experience, submit a star rating, and see what event organizers are saying.",
+        "Caught Eagleburger Band marching in full stride or hired us for your gathering? Share your experience, submit a star rating, and see what event organizers are saying.",
       highlights: ["5-Star Crowd Ratings", "Event Organizer Quotes", "Public Review Gallery"],
       ctaText: "Read & Share Reviews",
       ctaHref: "/testimonials",
