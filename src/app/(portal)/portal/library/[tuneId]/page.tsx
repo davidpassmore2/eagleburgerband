@@ -7,6 +7,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDocs,
   onSnapshot,
   setDoc,
   arrayUnion,
@@ -23,6 +24,7 @@ import {
   normalizeTuneCategory,
   getLegacyStatusForCategory,
   getLegacyLifecycleForCategory,
+  slugifySongTitle,
   calculateTuneScore,
   ChartAttachment,
 } from "@/lib/schema/tune";
@@ -162,6 +164,7 @@ export default function SongDetailPage() {
   const canManage = Boolean(profile && (canManageCatalog(profile) || isAdmin(profile)));
 
   const [song, setSong] = useState<SongDetailData | null>(null);
+  const [resolvedDocId, setResolvedDocId] = useState<string>("");
   const [sections, setSections] = useState<SectionOption[]>([]);
   const [activeMembers, setActiveMembers] = useState<MemberOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -251,13 +254,71 @@ export default function SongDetailPage() {
     return () => unsub();
   }, []);
 
+  // Resolve route param (supports both song title slug and legacy document ID)
   useEffect(() => {
-    if (!tuneId) {
+    if (!tuneId) return;
+    let isCancelled = false;
+
+    const resolveDocId = async () => {
+      try {
+        const snap = await getDocs(collection(db, "tunes"));
+        if (isCancelled) return;
+
+        // 1. Direct document ID match (backward compatibility for old song_... URLs)
+        const exactDoc = snap.docs.find((d) => d.id === tuneId);
+        if (exactDoc) {
+          setResolvedDocId(exactDoc.id);
+          const titleSlug = slugifySongTitle(exactDoc.data().title || "");
+          if (titleSlug && titleSlug !== tuneId) {
+            router.replace(`/portal/library/${encodeURIComponent(titleSlug)}`);
+          }
+          return;
+        }
+
+        // 2. Match stored slug or computed slug from song title
+        const normalizedParam = slugifySongTitle(tuneId);
+        const slugDoc = snap.docs.find((d) => {
+          const data = d.data();
+          const storedSlug = typeof data.slug === "string" ? data.slug : "";
+          const titleSlug = slugifySongTitle(data.title || "");
+          return (
+            storedSlug === tuneId ||
+            storedSlug === normalizedParam ||
+            titleSlug === tuneId ||
+            titleSlug === normalizedParam
+          );
+        });
+
+        if (slugDoc) {
+          setResolvedDocId(slugDoc.id);
+        } else {
+          setResolvedDocId("");
+          setSong(null);
+          setNotFound(true);
+          setLoading(false);
+        }
+      } catch (err) {
+        console.error("Failed to resolve song route:", err);
+        if (!isCancelled) {
+          setNotFound(true);
+          setLoading(false);
+        }
+      }
+    };
+
+    resolveDocId();
+    return () => {
+      isCancelled = true;
+    };
+  }, [tuneId, router]);
+
+  useEffect(() => {
+    if (!resolvedDocId) {
       return;
     }
 
     const unsub = onSnapshot(
-      doc(db, "tunes", tuneId),
+      doc(db, "tunes", resolvedDocId),
       (snap) => {
         if (!snap.exists()) {
           setSong(null);
@@ -328,7 +389,7 @@ export default function SongDetailPage() {
     );
 
     return () => unsub();
-  }, [tuneId]);
+  }, [resolvedDocId]);
 
   useEffect(() => {
     const audioEl = audioRef.current;
@@ -460,10 +521,13 @@ export default function SongDetailPage() {
         (m) => m.displayName === editChartLead.trim()
       );
 
+      const nextSlug = slugifySongTitle(safeTitle) || song.id;
+
       await setDoc(
         doc(db, "tunes", song.id),
         {
           title: safeTitle,
+          slug: nextSlug,
           artist: editArtist.trim(),
           originalArtist: editArtist.trim(),
           arranger: editArranger.trim(),
@@ -488,6 +552,9 @@ export default function SongDetailPage() {
       );
       toast.success("Song metadata updated.");
       setIsEditingMeta(false);
+      if (nextSlug && nextSlug !== tuneId) {
+        router.replace(`/portal/library/${encodeURIComponent(nextSlug)}`);
+      }
     } catch (err) {
       console.error("Failed to update song details:", err);
       toast.error("Failed to update song details.");
@@ -659,7 +726,12 @@ export default function SongDetailPage() {
   return (
     <div className="p-4 sm:p-6 max-w-5xl mx-auto space-y-6 pb-20">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <PortalBreadcrumb />
+        <PortalBreadcrumb
+          section="Music & Repertoire"
+          pageTitle="Song Catalog"
+          pageHref="/portal/library"
+          subPage={song.title}
+        />
         <Link
           href="/portal/library"
           className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-300 hover:text-yellow-400 transition"

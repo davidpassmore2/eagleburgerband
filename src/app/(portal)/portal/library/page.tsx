@@ -24,6 +24,7 @@ import {
   normalizeTuneCategory,
   getLegacyStatusForCategory,
   getLegacyLifecycleForCategory,
+  slugifySongTitle,
   calculateTuneScore,
   CatalogSettingsSchema,
   CategoryDriveFolderUrls,
@@ -513,6 +514,7 @@ export default function UnifiedRepertoireLibraryPage() {
 
       const payload = {
         id: tuneId,
+        slug: slugifySongTitle(formTitle.trim()) || tuneId,
         title: formTitle.trim(),
         artist: formArtist.trim(),
         originalArtist: formArtist.trim(),
@@ -1128,7 +1130,7 @@ export default function UnifiedRepertoireLibraryPage() {
 
                               <div className="flex items-baseline gap-2 flex-wrap min-w-0">
                                 <Link
-                                  href={`/portal/library/${tune.id}`}
+                                  href={`/portal/library/${encodeURIComponent(slugifySongTitle(tune.title) || tune.id)}`}
                                   className="text-sm sm:text-base font-extrabold text-white group-hover:text-yellow-400 hover:underline transition truncate"
                                 >
                                   {tune.title}
@@ -1286,7 +1288,7 @@ export default function UnifiedRepertoireLibraryPage() {
                             )}
 
                             <Link
-                              href={`/portal/library/${tune.id}`}
+                              href={`/portal/library/${encodeURIComponent(slugifySongTitle(tune.title) || tune.id)}`}
                               className="px-2.5 py-1.5 rounded-lg bg-slate-950 text-slate-200 hover:text-yellow-400 border border-slate-800 hover:border-yellow-400/40 transition flex items-center gap-1.5 text-xs font-semibold"
                               title="Open dedicated song page (metadata, charts, Drive folder & discussion)"
                             >

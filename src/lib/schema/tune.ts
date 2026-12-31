@@ -177,6 +177,7 @@ export const TuneSchema = z.object({
   chartContactUid: z.string().default(""),
   chartContactName: z.string().default(""),
   tags: z.array(z.string()).default([]),
+  slug: z.string().default(""),
   chartAttachments: z.array(ChartAttachmentSchema).default([]),
   upvoteUids: z.array(z.string()).default([]),
   downvoteUids: z.array(z.string()).default([]),
@@ -219,6 +220,19 @@ export const CatalogSettingsSchema = z.object({
 });
 
 export type CatalogSettings = z.infer<typeof CatalogSettingsSchema>;
+
+/**
+ * Converts a song title into a clean, URL-safe slug.
+ */
+export function slugifySongTitle(title: string): string {
+  return (title || "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "") // strip diacritics
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, "-") // replace problematic chars with hyphen
+    .replace(/^-+|-+$/g, ""); // trim leading/trailing hyphens
+}
 
 /**
  * Calculates average rating (1-5 stars) and count from member votes.
