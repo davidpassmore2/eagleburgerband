@@ -17,8 +17,8 @@ import {
   SectionSchema,
   DEFAULT_SECTION_INSTRUMENTS,
 } from "@/lib/schema/section";
+import Link from "next/link";
 import { toast } from "@/lib/context/ToastContext";
-import AccessDenied from "@/components/portal/AccessDenied";
 import PortalBreadcrumb from "@/components/portal/PortalBreadcrumb";
 import {
   Users,
@@ -169,16 +169,10 @@ export default function SectionsAdminPage() {
     );
   }
 
-  if (!canManageSections(profile)) {
-    return (
-      <AccessDenied
-        title="Section Management Restricted"
-        message="Administrator, Section Leader, or Membership Manager privileges required to manage band sections."
-      />
-    );
-  }
+  const canManage = Boolean(profile && canManageSections(profile));
 
   const handleStartCreate = () => {
+    if (!canManage) return;
     setEditingId("new");
     setFormData({
       id: "",
@@ -193,6 +187,7 @@ export default function SectionsAdminPage() {
   };
 
   const handleStartEdit = (section: SectionData) => {
+    if (!canManage) return;
     setEditingId(section.id);
     const existingLeaders = section.leaderUids
       ? [...section.leaderUids]
@@ -302,6 +297,7 @@ export default function SectionsAdminPage() {
   };
 
   const handleDelete = async (id: string, name: string) => {
+    if (!canManage) return;
     if (!confirm(`Delete section "${name}"? This cannot be undone.`)) return;
     try {
       await deleteDoc(doc(db, "sections", id));
@@ -473,14 +469,16 @@ export default function SectionsAdminPage() {
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-white">
-            Section Studio
+            Band Sections
           </h1>
           <p className="text-xs text-slate-400">
-            Define instrument sections, configure section instrument catalogs, assign instruments to members, and manage leader roles.
+            {canManage
+              ? "Define instrument sections, configure section instrument catalogs, assign instruments to members, and manage leader roles."
+              : "Browse band sections, view section leaders and contact details, and open any section homepage."}
           </p>
         </div>
 
-        {editingId === null && (
+        {canManage && editingId === null && (
           <button
             type="button"
             onClick={handleStartCreate}
@@ -492,7 +490,7 @@ export default function SectionsAdminPage() {
       </div>
 
       {/* Inline Create / Edit Drawer */}
-      {editingId !== null && (
+      {canManage && editingId !== null && (
         <form
           onSubmit={handleSave}
           className="bg-slate-900 border border-yellow-400/40 rounded-2xl p-5 space-y-4 shadow-xl"
@@ -746,28 +744,33 @@ export default function SectionsAdminPage() {
                     <span className="text-[10px] font-mono font-bold bg-slate-950 text-yellow-400 border border-slate-800 px-2 py-0.5 rounded">
                       #{section.order}
                     </span>
-                    <h3 className="font-bold text-white text-base">
+                    <Link
+                      href={`/portal/section/${section.id}`}
+                      className="font-bold text-white hover:text-yellow-400 text-base transition"
+                    >
                       {section.name}
-                    </h3>
+                    </Link>
                   </div>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => handleStartEdit(section)}
-                      className="text-slate-500 hover:text-white p-1 rounded transition"
-                      title="Edit Section"
-                    >
-                      <Edit2 className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(section.id, section.name)}
-                      className="text-slate-500 hover:text-rose-400 p-1 rounded transition"
-                      title="Delete Section"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+                  {canManage && (
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => handleStartEdit(section)}
+                        className="text-slate-500 hover:text-white p-1 rounded transition"
+                        title="Edit Section"
+                      >
+                        <Edit2 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(section.id, section.name)}
+                        className="text-slate-500 hover:text-rose-400 p-1 rounded transition"
+                        title="Delete Section"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 {section.notes && (
@@ -794,13 +797,15 @@ export default function SectionsAdminPage() {
                       <Music className="w-3 h-3 text-yellow-400" />
                       Instruments ({instrumentsList.length})
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => setManagingSectionId(section.id)}
-                      className="text-yellow-400 hover:text-yellow-300 text-[10px] font-bold"
-                    >
-                      Manage
-                    </button>
+                    {canManage && (
+                      <button
+                        type="button"
+                        onClick={() => setManagingSectionId(section.id)}
+                        className="text-yellow-400 hover:text-yellow-300 text-[10px] font-bold"
+                      >
+                        Manage
+                      </button>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto">
@@ -822,16 +827,27 @@ export default function SectionsAdminPage() {
               </div>
 
               {/* Bottom Actions & Leader */}
-              <div className="space-y-3 pt-3 border-t border-slate-800/80">
-                <button
-                  type="button"
-                  onClick={() => setManagingSectionId(section.id)}
-                  className="w-full bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-yellow-400/40 text-white rounded-xl py-2 px-3 text-xs font-bold flex items-center justify-center gap-2 transition shadow-sm"
+              <div className="space-y-2.5 pt-3 border-t border-slate-800/80">
+                <Link
+                  href={`/portal/section/${section.id}`}
+                  className="w-full bg-yellow-400/10 hover:bg-yellow-400/20 border border-yellow-400/30 text-yellow-400 rounded-xl py-2 px-3 text-xs font-bold flex items-center justify-center gap-2 transition shadow-sm"
                 >
-                  <Sliders className="w-3.5 h-3.5 text-yellow-400" />
-                  <span>Assign Instruments &amp; Members</span>
-                  <ChevronRight className="w-3.5 h-3.5 text-slate-500" />
-                </button>
+                  <Users className="w-3.5 h-3.5" />
+                  <span>Open Section Homepage</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </Link>
+
+                {canManage && (
+                  <button
+                    type="button"
+                    onClick={() => setManagingSectionId(section.id)}
+                    className="w-full bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-yellow-400/40 text-white rounded-xl py-2 px-3 text-xs font-bold flex items-center justify-center gap-2 transition shadow-sm"
+                  >
+                    <Sliders className="w-3.5 h-3.5 text-yellow-400" />
+                    <span>Assign Instruments &amp; Members</span>
+                    <ChevronRight className="w-3.5 h-3.5 text-slate-500" />
+                  </button>
+                )}
 
                 <div className="flex items-center justify-between text-xs text-slate-400">
                   <span className="text-[11px] text-slate-500">Section Leader:</span>

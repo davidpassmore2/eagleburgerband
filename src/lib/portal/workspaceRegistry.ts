@@ -176,7 +176,7 @@ export const WORKSPACE_TOOLS: WorkspaceTool[] = [
     title: "Band Sections",
     href: "/admin/sections",
     icon: Layers,
-    requiredRoles: ["admin", "section_leader", "membership_manager"],
+    requiredRoles: ["member", "guest"],
     category: "Personnel & Attendance",
   },
   {
