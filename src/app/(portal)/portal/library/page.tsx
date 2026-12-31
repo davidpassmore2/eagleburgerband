@@ -6,8 +6,7 @@ import {
   onSnapshot, 
   query, 
   orderBy, 
-  setDoc, 
-  deleteDoc, 
+  setDoc,
   doc, 
   getDocs, 
   arrayUnion, 
@@ -36,9 +35,7 @@ import {
   Flame, 
   Archive, 
   Sparkles, 
-  MessageSquare,
   Plus,
-  Trash2,
   Edit3,
   Play,
   Pause,
@@ -615,20 +612,6 @@ export default function UnifiedRepertoireLibraryPage() {
       toast.error("Failed to save category Drive folder URL.");
     } finally {
       setSavingCategoryDrive(false);
-    }
-  };
-
-  // Delete Song
-  const handleDeleteTune = async (tuneId: string, title: string) => {
-    if (!confirm(`Are you sure you want to permanently delete "${title}" from the song catalog?`)) {
-      return;
-    }
-
-    try {
-      await deleteDoc(doc(db, "tunes", tuneId));
-      toast.success(`Song "${title}" deleted.`);
-    } catch (err) {
-      toast.error("Failed to delete song: " + (err instanceof Error ? err.message : String(err)));
     }
   };
 
@@ -1303,18 +1286,9 @@ export default function UnifiedRepertoireLibraryPage() {
                             )}
 
                             <Link
-                              href={`/portal/library/${tune.id}#comments`}
-                              className="px-2.5 py-1.5 rounded-lg bg-slate-950 text-slate-300 hover:text-yellow-400 border border-slate-800 hover:border-yellow-400/40 transition flex items-center gap-1.5 text-xs font-semibold"
-                              title="Open song page & rehearsal discussion"
-                            >
-                              <MessageSquare className="w-3.5 h-3.5 text-yellow-400" />
-                              <span>Comments</span>
-                            </Link>
-
-                            <Link
                               href={`/portal/library/${tune.id}`}
                               className="px-2.5 py-1.5 rounded-lg bg-slate-950 text-slate-200 hover:text-yellow-400 border border-slate-800 hover:border-yellow-400/40 transition flex items-center gap-1.5 text-xs font-semibold"
-                              title="Open dedicated song page (charts, Drive folder & discussion)"
+                              title="Open dedicated song page (metadata, charts, Drive folder & discussion)"
                             >
                               <span>Song Page</span>
                               <ExternalLink className="w-3.5 h-3.5" />
@@ -1333,28 +1307,6 @@ export default function UnifiedRepertoireLibraryPage() {
                                 <Music2 className="w-3.5 h-3.5" />
                                 <span>Charts</span>
                               </button>
-                            )}
-
-                            {canManage && (
-                              <div className="flex items-center gap-1.5 pl-1.5 border-l border-slate-800">
-                                <Link
-                                  href={`/portal/library/${tune.id}`}
-                                  className="px-2.5 py-1.5 rounded-lg bg-slate-950 text-slate-200 hover:text-white border border-slate-800 hover:border-slate-600 hover:bg-slate-800 transition flex items-center gap-1.5 text-xs font-semibold"
-                                  title="Edit song metadata and charts on the song page"
-                                >
-                                  <Edit3 className="w-3.5 h-3.5" />
-                                  <span>Edit</span>
-                                </Link>
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeleteTune(tune.id, tune.title)}
-                                  className="px-2.5 py-1.5 rounded-lg bg-slate-950 text-rose-400 hover:text-rose-300 border border-slate-800 hover:border-rose-500/40 hover:bg-rose-500/10 transition flex items-center gap-1.5 text-xs font-semibold cursor-pointer"
-                                  title="Delete Chart"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                  <span>Delete</span>
-                                </button>
-                              </div>
                             )}
                           </div>
                         </div>
