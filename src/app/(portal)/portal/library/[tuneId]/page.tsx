@@ -49,7 +49,6 @@ import {
   ExternalLink,
   Loader2,
   AlertCircle,
-  MessageSquare,
   Edit3,
   Save,
   Plus,
@@ -1334,13 +1333,8 @@ export default function SongDetailPage() {
       {/* Dedicated Song Comments Stream */}
       <section
         id="comments"
-        className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4 shadow-xl scroll-mt-6"
+        className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl scroll-mt-6"
       >
-        <div className="flex items-center gap-2 border-b border-slate-800 pb-3">
-          <MessageSquare className="w-5 h-5 text-yellow-400" />
-          <h2 className="text-base font-bold text-white">Song Discussion &amp; Comments</h2>
-        </div>
-
         <CommentsStream
           targetType="tune"
           targetId={song.id}
