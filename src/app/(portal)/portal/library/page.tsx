@@ -1355,22 +1355,24 @@ export default function UnifiedRepertoireLibraryPage() {
                             )}
 
                             {canManage && (
-                              <div className="flex items-center gap-1 pl-1 border-l border-slate-800">
+                              <div className="flex items-center gap-1.5 pl-1.5 border-l border-slate-800">
                                 <button
                                   type="button"
                                   onClick={() => handleOpenEditModal(tune)}
-                                  className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+                                  className="px-2.5 py-1.5 rounded-lg bg-slate-950 text-slate-200 hover:text-white border border-slate-800 hover:border-slate-600 hover:bg-slate-800 transition flex items-center gap-1.5 text-xs font-semibold cursor-pointer"
                                   title="Edit Chart Metadata"
                                 >
                                   <Edit3 className="w-3.5 h-3.5" />
+                                  <span>Edit</span>
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => handleDeleteTune(tune.id, tune.title)}
-                                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition"
+                                  className="px-2.5 py-1.5 rounded-lg bg-slate-950 text-rose-400 hover:text-rose-300 border border-slate-800 hover:border-rose-500/40 hover:bg-rose-500/10 transition flex items-center gap-1.5 text-xs font-semibold cursor-pointer"
                                   title="Delete Chart"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
+                                  <span>Delete</span>
                                 </button>
                               </div>
                             )}
