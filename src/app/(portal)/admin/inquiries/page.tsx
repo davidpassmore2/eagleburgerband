@@ -151,7 +151,7 @@ export default function InquiriesAdminPage() {
     return (
       <div className="flex items-center justify-center p-12 text-slate-400 gap-2 text-xs">
         <Loader2 className="w-4 h-4 animate-spin text-yellow-400" />
-        Loading booking leads...
+        Loading gig offers...
       </div>
     );
   }
@@ -222,7 +222,7 @@ export default function InquiriesAdminPage() {
           settlementType: "equal_split",
           bandFundCut: inq.budget ? Math.floor(inq.budget * 0.15) : 0,
           payouts: {},
-          notes: `Converted from booking lead (${inq.clientName} - ${inq.email})`,
+          notes: `Converted from gig offer (${inq.clientName} - ${inq.email})`,
         },
         setlist: [],
         rsvpSummary: { attendingCount: 0, declinedCount: 0 },
@@ -289,7 +289,7 @@ export default function InquiriesAdminPage() {
               {counts.active} Open Lead{counts.active === 1 ? "" : "s"} &bull; {counts.converted} Converted
             </span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white">Booking Leads & Intake</h1>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-white">Gig Offers &amp; Intake</h1>
           <p className="text-xs text-slate-400">
             Triage incoming public gig inquiries, manage client requests, and promote approved leads directly to performance gigs.
           </p>

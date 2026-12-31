@@ -1058,14 +1058,14 @@ export const ROUTE_DOCS: RouteDoc[] = [
   },
   {
     id: "admin-inquiries",
-    title: "Booking Leads & Client Intake Pipeline",
+    title: "Gig Offers & Client Intake Pipeline",
     path: "/admin/inquiries",
     category: "Website & Intake",
     roles: ["admin", "gig_manager"],
     badge: "Client Pipeline",
     iconName: "Inbox",
     summary: "Triage incoming client gig inquiries submitted from the public site, manage quotes, and convert to gigs.",
-    description: "The Booking Leads pipeline captures client requests submitted via the public /book form. Gig managers review event details, estimate gig fees, communicate with event organizers, and seamlessly convert approved leads into confirmed gigs in the Gig Management Studio.",
+    description: "The Gig Offers pipeline captures client requests submitted via the public /book form. Gig managers review event details, estimate gig fees, communicate with event organizers, and seamlessly convert approved offers into confirmed gigs in the Gig Management Studio.",
     keyFeatures: [
       "Lead pipeline stages: New Lead -> Contacted -> Quoted -> Confirmed/Booked -> Declined.",
       "Automated client details capture: Event Type, Date, Venue/Location, Estimated Budget, Audience Size.",
@@ -1142,7 +1142,7 @@ export const ROUTE_DOCS: RouteDoc[] = [
     ],
     proTips: [
       "Route press inquiries to the administrator immediately for upcoming parade and TV features.",
-      "If a contact inquiry asks to book the band, redirect the contact to the Booking Leads pipeline."
+      "If a contact inquiry asks to book the band, redirect the contact to the Gig Offers pipeline."
     ],
     relatedRoutes: [
       { title: "Public Contact Form", path: "/contact" },

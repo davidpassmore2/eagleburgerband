@@ -176,7 +176,7 @@ export default function BookingFormSection({
         updatedAt: new Date().toISOString(),
       });
 
-      // 7. Write to Inquiries and Booking Leads Collections
+      // 7. Write to Inquiries and Gig Offers Collections
       await addDoc(collection(db, "inquiries"), leadPayload);
 
       // 8. Trigger Automated Client Confirmation Receipt & Director Alert

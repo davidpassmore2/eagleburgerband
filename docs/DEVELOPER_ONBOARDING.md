@@ -89,7 +89,7 @@ This populates your local Firestore and Auth emulators with:
 - **10 Roster Musician Profiles:** With roles, section assignments, and instruments.
 - **Tunes & Repertoire Catalog:** Active songs, BPMs, arrangement links, and setlist templates stored in canonical `tunes` collection (legacy `songs` mirror collection decommissioned in Stage 39).
 - **Calendar Gigs & Call Sheets:** Confirmed, draft, and completed shows with call times, musician RSVPs, and dispatch logs.
-- **Client Inquiries & Booking Leads:** Lead pipeline ready for triage.
+- **Client Inquiries & Gig Offers:** Offer pipeline ready for triage.
 - **Charitable Giving & Donations:** Grassroots non-profit contributions.
 - **Financial Ledger & Treasury:** Generous \$15,000 opening balance, 16 realistic transactions, and member reimbursements (Net Treasury: ~+\$21,855 in the green).
 - **Canonical Super Admin Account:**

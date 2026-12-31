@@ -2235,7 +2235,7 @@ export default function CMSPagesStudio() {
                         <div className="space-y-1">
                           <div className="font-bold">Dynamic Booking Request Preset</div>
                           <div className="text-[11px] text-slate-400 leading-relaxed">
-                            Embeds the full public event inquiry form with honeypot bot trap, submission cooldown, and DOMPurify sanitization. Inquiries directly route to Portal Inquiries and CRM Booking Leads.
+                            Embeds the full public event inquiry form with honeypot bot trap, submission cooldown, and DOMPurify sanitization. Inquiries directly route to Portal Inquiries and Gig Offers.
                           </div>
                         </div>
                       </div>

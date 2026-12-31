@@ -60,7 +60,7 @@ export const ROLE_METADATA: Record<Role, RoleMeta> = {
     title: "Gig Operations Manager",
     badge: "Performance Ops",
     target: "Gig Coordinators & Event Leads",
-    description: "Performance scheduling, call sheet dispatches, logistics, and inbound booking leads.",
+    description: "Performance scheduling, call sheet dispatches, logistics, and inbound gig offers.",
     colorClass: "bg-purple-400/10 text-purple-400 border-purple-400/30",
   },
   catalog_manager: {

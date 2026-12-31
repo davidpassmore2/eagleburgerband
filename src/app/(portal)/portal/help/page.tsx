@@ -497,7 +497,7 @@ export default function PortalHelpCenterPage() {
               Status Matrix & Lifecycle Guide
             </h3>
             <p className="text-xs text-slate-300 max-w-2xl leading-relaxed">
-              Explore how booking leads convert to gigs, the 4-state RSVP system (In, Probable, Tentative, Declined),
+              Explore how gig offers convert to gigs, the 4-state RSVP system (In, Probable, Tentative, Declined),
               playing strength quorum rules, and automated dispatches.
             </p>
           </div>

@@ -193,12 +193,12 @@ export default function ContactInboxAdminStudio() {
           </p>
         </div>
 
-        {/* Link to Booking Leads */}
+        {/* Link to Gig Offers */}
         <Link
           href="/admin/inquiries"
           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-yellow-400 hover:border-slate-700 text-xs font-semibold transition"
         >
-          <span>View Booking Leads</span>
+          <span>View Gig Offers</span>
           <ArrowUpRight className="w-3.5 h-3.5" />
         </Link>
       </div>

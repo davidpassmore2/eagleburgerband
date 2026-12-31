@@ -501,7 +501,7 @@ export function renderBookingDirectorAlert(params: {
 
   const innerHtml = `
     <div style="background-color: rgba(245, 158, 11, 0.1); border: 2px solid #f59e0b; padding: 14px; border-radius: 8px; margin-bottom: 20px;">
-      <h2 style="margin: 0 0 4px 0; color: #f59e0b; font-size: 16px;">New Public Booking Lead Received</h2>
+      <h2 style="margin: 0 0 4px 0; color: #f59e0b; font-size: 16px;">New Public Gig Offer Received</h2>
       <p style="margin: 0; font-size: 13px; color: #fde68a;">A client submitted a new booking request via the public website.</p>
     </div>
 

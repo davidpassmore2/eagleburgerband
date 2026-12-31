@@ -125,7 +125,7 @@ const STATUS_DATA: StatusDefinition[] = [
     phase: "Closed",
     actor: "Gig Manager / Client",
     summary: "Lead was declined due to scheduling conflict, inadequate budget, or client withdrawal.",
-    impact: "Archived in Booking Leads CRM. No further action taken.",
+    impact: "Archived in Gig Offers. No further action taken.",
     nextSteps: "Opportunity archived for year-end reporting and CRM history.",
   },
 
@@ -974,7 +974,7 @@ export default function StatusMatrixGuidePage() {
                     {/* Header: Category + Badge */}
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[10px] font-bold uppercase tracking-wider font-mono text-slate-400">
-                        {item.category === "lead" && "Booking Lead"}
+                        {item.category === "lead" && "Gig Offer"}
                         {item.category === "gig" && "Gig"}
                         {item.category === "rsvp" && "Musician RSVP"}
                         {item.category === "member" && "Member Account"}

@@ -281,7 +281,7 @@ export const WORKSPACE_TOOLS: WorkspaceTool[] = [
   },
   {
     id: "inquiries",
-    title: "Booking Leads",
+    title: "Gig Offers",
     href: "/admin/inquiries",
     icon: Inbox,
     requiredRoles: ["admin", "gig_manager"],

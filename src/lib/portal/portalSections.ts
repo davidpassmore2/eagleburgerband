@@ -168,7 +168,7 @@ export const PORTAL_SECTIONS: PortalSectionInfo[] = [
     category: "Website & Intake",
     title: "Website & Intake",
     badge: "Public & Intake",
-    description: "CMS page studio, media asset library, booking leads, audition applications, and fan reviews.",
+    description: "CMS page studio, media asset library, gig offers, audition applications, and fan reviews.",
     icon: LayoutTemplate,
     href: "/portal/sections/website-intake",
     colorScheme: {
@@ -183,7 +183,7 @@ export const PORTAL_SECTIONS: PortalSectionInfo[] = [
         description: "Customize headlines, hero banners, audition forms, and section ordering across all public system pages.",
       },
       {
-        title: "Review Booking Leads & Inquiries",
+        title: "Review Gig Offers & Inquiries",
         description: "Triage incoming performance requests from parade organizers, festivals, weddings, and community hosts.",
       },
       {
