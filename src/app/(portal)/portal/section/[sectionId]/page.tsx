@@ -24,11 +24,15 @@ import { toast } from "@/lib/context/ToastContext";
 import PortalBreadcrumb from "@/components/portal/PortalBreadcrumb";
 import {
   ArrowLeft,
+  AudioWaveform,
   Check,
+  Drum,
   Edit2,
   Loader2,
   Mail,
+  Megaphone,
   Music,
+  Music2,
   Plus,
   Shield,
   Sparkles,
@@ -36,8 +40,20 @@ import {
   Trash2,
   UserPlus,
   Users,
+  Volume2,
   X,
 } from "lucide-react";
+
+function renderSectionIcon(id: string, name: string, className = "w-4 h-4") {
+  const key = `${id} ${name}`.toLowerCase();
+  if (/perc|drum|battery|snare|cymbal|quad|tenor/.test(key)) return <Drum className={className} />;
+  if (/sousa|tuba|helicon|bass/.test(key)) return <Volume2 className={className} />;
+  if (/trumpet|cornet|flugel|piccolo/.test(key)) return <Megaphone className={className} />;
+  if (/tromb|baritone|euphonium/.test(key)) return <AudioWaveform className={className} />;
+  if (/sax|clarinet|woodwind|reed|flute/.test(key)) return <Music2 className={className} />;
+  if (/aux|banner|guard|flag|cheer|cowbell|shaker|tambourine/.test(key)) return <Sparkles className={className} />;
+  return <Music className={className} />;
+}
 
 export default function BandSectionHomePage({
   params,
@@ -441,8 +457,8 @@ export default function BandSectionHomePage({
       <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[10px] font-mono font-bold bg-slate-950 text-yellow-400 border border-slate-800 px-2 py-0.5 rounded">
-              #{section.order}
+            <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-slate-950 text-yellow-400 border border-slate-800">
+              {renderSectionIcon(section.id, section.name)}
             </span>
             <span className="text-[10px] font-mono font-bold uppercase tracking-wider bg-yellow-400/10 text-yellow-400 border border-yellow-400/20 px-2.5 py-0.5 rounded-full">
               Band Section

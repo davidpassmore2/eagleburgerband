@@ -18,8 +18,25 @@ import {
   Check,
   X,
   Music,
+  Music2,
+  Drum,
+  Megaphone,
+  AudioWaveform,
+  Volume2,
+  Sparkles,
   ChevronRight,
 } from "lucide-react";
+
+function getSectionIcon(id: string, name: string) {
+  const key = `${id} ${name}`.toLowerCase();
+  if (/perc|drum|battery|snare|cymbal|quad|tenor/.test(key)) return Drum;
+  if (/sousa|tuba|helicon|bass/.test(key)) return Volume2;
+  if (/trumpet|cornet|flugel|piccolo/.test(key)) return Megaphone;
+  if (/tromb|baritone|euphonium/.test(key)) return AudioWaveform;
+  if (/sax|clarinet|woodwind|reed|flute/.test(key)) return Music2;
+  if (/aux|banner|guard|flag|cheer|cowbell|shaker|tambourine/.test(key)) return Sparkles;
+  return Music;
+}
 
 export default function BandSectionsDirectoryPage() {
   const router = useRouter();
@@ -320,6 +337,7 @@ export default function BandSectionsDirectoryPage() {
             (u) => u.sectionId === section.id
           );
           const instrumentsList = section.instruments || [];
+          const SectionIcon = getSectionIcon(section.id, section.name);
 
           return (
             <Link
@@ -329,9 +347,9 @@ export default function BandSectionsDirectoryPage() {
             >
               <div className="space-y-3">
                 <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-[10px] font-mono font-bold bg-slate-950 text-yellow-400 border border-slate-800 px-2 py-0.5 rounded shrink-0">
-                      #{section.order}
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-slate-950 text-yellow-400 border border-slate-800 group-hover:border-yellow-400/40 shrink-0 transition">
+                      <SectionIcon className="w-4 h-4" />
                     </span>
                     <h3 className="font-bold text-white group-hover:text-yellow-400 text-base truncate transition">
                       {section.name}
@@ -392,7 +410,7 @@ export default function BandSectionsDirectoryPage() {
                   </span>
                 </div>
 
-                <div className="w-full bg-yellow-400/10 group-hover:bg-yellow-400/20 border border-yellow-400/30 text-yellow-400 rounded-xl py-2 px-3 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+                <div className="portal-exempt w-full bg-yellow-400/10 group-hover:bg-yellow-400 border border-yellow-400/30 group-hover:border-yellow-400 text-yellow-400 group-hover:text-slate-950 rounded-xl py-2 px-3 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors">
                   <span>{canManage ? "Open & Manage Section" : "Open Section Homepage"}</span>
                   <ChevronRight className="w-3.5 h-3.5" />
                 </div>
