@@ -1172,8 +1172,13 @@ export default function SongDetailPage() {
 
         {/* Section Charts List & Add Form */}
         <div className="space-y-3">
-          <div className="text-xs font-mono uppercase tracking-wider text-slate-400 font-bold">
-            Section Charts ({song.chartAttachments.length})
+          <div className="space-y-0.5">
+            <div className="text-xs font-mono uppercase tracking-wider text-slate-400 font-bold">
+              Section Charts ({song.chartAttachments.length})
+            </div>
+            <p className="text-xs text-slate-400">
+              Section categories are pulled from the <Link href="/admin/sections" className="text-yellow-400 hover:underline">Band Sections</Link> list. Use the <strong className="text-slate-300">Part Name</strong> to specify the exact instrument or part the chart targets.
+            </p>
           </div>
 
           {canManage && (
