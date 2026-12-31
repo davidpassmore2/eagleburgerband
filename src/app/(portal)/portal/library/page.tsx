@@ -205,11 +205,13 @@ export default function UnifiedRepertoireLibraryPage() {
   const [analytics, setAnalytics] = useState<Record<string, TuneStat>>({});
   const [loading, setLoading] = useState(true);
 
-  // Filters & Search
+  // Filters & Search (Tag & Sort are scoped per category folder)
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<"all" | TuneCategory>("all");
-  const [selectedTag, setSelectedTag] = useState<string>("all");
-  const [sortBy, setSortBy] = useState<"title" | "rating" | "ratingCount" | "bpm" | "recent">("title");
+  const [categoryTags, setCategoryTags] = useState<Partial<Record<TuneCategory, string>>>({});
+  const [categorySorts, setCategorySorts] = useState<
+    Partial<Record<TuneCategory, "title" | "rating" | "ratingCount" | "bpm" | "recent">>
+  >({});
 
   // Comments, Charts & Audio Preview
   const [selectedTuneForComments, setSelectedTuneForComments] = useState<UnifiedTune | null>(null);
@@ -353,17 +355,6 @@ export default function UnifiedRepertoireLibraryPage() {
       unsubCatalogSettings();
     };
   }, []);
-
-  // Extract all unique tags
-  const availableTags = useMemo(() => {
-    const tagSet = new Set<string>();
-    tunes.forEach((t) => {
-      (t.tags || []).forEach((tag) => {
-        if (tag.trim()) tagSet.add(tag.trim());
-      });
-    });
-    return Array.from(tagSet).sort();
-  }, [tunes]);
 
   // Audio Playback Handler
   const handleTogglePlayAudio = (tune: UnifiedTune) => {
@@ -694,36 +685,13 @@ export default function UnifiedRepertoireLibraryPage() {
         return false;
       }
 
-      // Tag Filter (tags are not categories)
-      if (selectedTag !== "all" && (!t.tags || !t.tags.includes(selectedTag))) {
-        return false;
-      }
-
       return true;
     });
 
-    return filtered.slice().sort((a, b) => {
-      if (sortBy === "rating") {
-        const diff = (b.ratingAverage || 0) - (a.ratingAverage || 0);
-        if (diff !== 0) return diff;
-        return (b.ratingCount || 0) - (a.ratingCount || 0);
-      }
-      if (sortBy === "ratingCount") {
-        const diff = (b.ratingCount || 0) - (a.ratingCount || 0);
-        if (diff !== 0) return diff;
-        return (b.ratingAverage || 0) - (a.ratingAverage || 0);
-      }
-      if (sortBy === "bpm") {
-        return (b.tempoBpm || 0) - (a.tempoBpm || 0);
-      }
-      if (sortBy === "recent") {
-        return (b.updatedAt || "").localeCompare(a.updatedAt || "");
-      }
-      return a.title.localeCompare(b.title);
-    });
-  }, [tunes, search, categoryFilter, selectedTag, sortBy]);
+    return filtered;
+  }, [tunes, search, categoryFilter]);
 
-  // Grouped Tunes by Canonical Category (for top-prominence display)
+  // Grouped Tunes by Canonical Category (with per-folder tag filter & sort)
   const groupedTunes = useMemo(() => {
     const categoriesToShow =
       categoryFilter === "all"
@@ -731,12 +699,48 @@ export default function UnifiedRepertoireLibraryPage() {
         : TUNE_CATEGORIES.filter((c) => c.id === categoryFilter);
 
     return categoriesToShow
-      .map((meta) => ({
-        meta,
-        items: filteredTunes.filter((t) => t.category === meta.id),
-      }))
-      .filter((group) => categoryFilter !== "all" || group.items.length > 0);
-  }, [filteredTunes, categoryFilter]);
+      .map((meta) => {
+        const folderSongs = filteredTunes.filter((t) => t.category === meta.id);
+        const tagSet = new Set<string>();
+        folderSongs.forEach((t) => (t.tags || []).forEach((tag) => tagSet.add(tag)));
+        const folderTags = Array.from(tagSet).sort((a, b) => a.localeCompare(b));
+        const activeTag = categoryTags[meta.id] || "all";
+        const activeSort = categorySorts[meta.id] || "title";
+
+        const visibleItems = folderSongs
+          .filter((t) => activeTag === "all" || (t.tags || []).includes(activeTag))
+          .slice()
+          .sort((a, b) => {
+            if (activeSort === "rating") {
+              const diff = (b.ratingAverage || 0) - (a.ratingAverage || 0);
+              if (diff !== 0) return diff;
+              return (b.ratingCount || 0) - (a.ratingCount || 0);
+            }
+            if (activeSort === "ratingCount") {
+              const diff = (b.ratingCount || 0) - (a.ratingCount || 0);
+              if (diff !== 0) return diff;
+              return (b.ratingAverage || 0) - (a.ratingAverage || 0);
+            }
+            if (activeSort === "bpm") {
+              return (b.tempoBpm || 0) - (a.tempoBpm || 0);
+            }
+            if (activeSort === "recent") {
+              return (b.updatedAt || "").localeCompare(a.updatedAt || "");
+            }
+            return a.title.localeCompare(b.title);
+          });
+
+        return {
+          meta,
+          items: visibleItems,
+          totalCount: folderSongs.length,
+          folderTags,
+          activeTag,
+          activeSort,
+        };
+      })
+      .filter((group) => categoryFilter !== "all" || group.totalCount > 0);
+  }, [filteredTunes, categoryFilter, categoryTags, categorySorts]);
 
   if (authLoading || loading) {
     return (
@@ -947,52 +951,12 @@ export default function UnifiedRepertoireLibraryPage() {
             })}
           </div>
 
-          {/* Tag Filter & Sort Controls */}
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Tag Filter Dropdown (Tags are NOT categories) */}
-            {availableTags.length > 0 && (
-              <div className="flex items-center gap-1.5">
-                <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400" />
-                <span className="text-[11px] text-slate-400 font-medium">Tag:</span>
-                <select
-                  aria-label="Filter by tag"
-                  value={selectedTag}
-                  onChange={(e) => setSelectedTag(e.target.value)}
-                  className="bg-slate-900 border border-slate-800 text-slate-300 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-yellow-400 font-semibold"
-                >
-                  <option value="all">All Tags</option>
-                  {availableTags.map((tag) => (
-                    <option key={tag} value={tag}>
-                      {tag}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            {/* Sort Selector */}
-            <div className="flex items-center gap-1.5">
-              <span className="text-[11px] text-slate-400 font-medium">Sort:</span>
-              <select
-                aria-label="Sort songs"
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as "title" | "rating" | "ratingCount" | "bpm" | "recent")}
-                className="bg-slate-900 border border-slate-800 text-slate-300 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-yellow-400 font-semibold"
-              >
-                <option value="title">Title (A-Z)</option>
-                <option value="rating">★ Highest Rated (1-5 Stars)</option>
-                <option value="ratingCount">Most Rated (Votes)</option>
-                <option value="bpm">Fastest Tempo (BPM)</option>
-                <option value="recent">Recently Updated</option>
-              </select>
-            </div>
-          </div>
         </div>
       </div>
 
       {/* Songs Grouped Prominently by Official Category */}
       <div className="space-y-8">
-        {groupedTunes.map(({ meta, items }) => {
+        {groupedTunes.map(({ meta, items, totalCount, folderTags, activeTag, activeSort }) => {
           const catStyle = CATEGORY_STYLES[meta.id];
           const catDriveUrl = categoryDriveUrls[meta.id] || "";
           const isEditingThisCatDrive = editingCategoryDrive === meta.id;
@@ -1103,6 +1067,71 @@ export default function UnifiedRepertoireLibraryPage() {
                       </button>
                     </div>
                   </form>
+                )}
+                {/* Folder-Scoped Tag Filter & Sort Controls */}
+                {!isCollapsed && totalCount > 0 && (
+                  <div className="flex flex-wrap items-center gap-2.5 pt-2.5 border-t border-slate-700/40">
+                    {folderTags.length > 0 && (
+                      <div className="flex items-center gap-1.5">
+                        <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400" />
+                        <span className="text-[11px] text-slate-400 font-medium">Tag:</span>
+                        <select
+                          aria-label={`Filter ${meta.label} by tag`}
+                          value={activeTag}
+                          onChange={(e) =>
+                            setCategoryTags((prev) => ({
+                              ...prev,
+                              [meta.id]: e.target.value,
+                            }))
+                          }
+                          className="bg-slate-950/80 border border-slate-700/80 text-slate-200 text-xs rounded-lg px-2.5 py-1 focus:outline-none focus:border-yellow-400 font-semibold"
+                        >
+                          <option value="all">All Tags</option>
+                          {folderTags.map((tag) => (
+                            <option key={tag} value={tag}>
+                              {tag}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[11px] text-slate-400 font-medium">Sort:</span>
+                      <select
+                        aria-label={`Sort ${meta.label} songs`}
+                        value={activeSort}
+                        onChange={(e) =>
+                          setCategorySorts((prev) => ({
+                            ...prev,
+                            [meta.id]: e.target.value as "title" | "rating" | "ratingCount" | "bpm" | "recent",
+                          }))
+                        }
+                        className="bg-slate-950/80 border border-slate-700/80 text-slate-200 text-xs rounded-lg px-2.5 py-1 focus:outline-none focus:border-yellow-400 font-semibold"
+                      >
+                        <option value="title">Title (A-Z)</option>
+                        <option value="rating">★ Highest Rated (1-5 Stars)</option>
+                        <option value="ratingCount">Most Rated (Votes)</option>
+                        <option value="bpm">Fastest Tempo (BPM)</option>
+                        <option value="recent">Recently Updated</option>
+                      </select>
+                    </div>
+
+                    {activeTag !== "all" && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCategoryTags((prev) => ({
+                            ...prev,
+                            [meta.id]: "all",
+                          }))
+                        }
+                        className="text-[11px] font-bold text-yellow-400 hover:text-yellow-300 cursor-pointer"
+                      >
+                        Clear tag filter ({items.length}/{totalCount})
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
 
@@ -1373,7 +1402,7 @@ export default function UnifiedRepertoireLibraryPage() {
             onClick={() => {
               setSearch("");
               setCategoryFilter("all");
-              setSelectedTag("all");
+              setCategoryTags({});
             }}
             className="text-xs font-bold text-yellow-400 hover:text-yellow-300"
           >
