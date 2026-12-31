@@ -346,7 +346,7 @@ export default function BandSectionsDirectoryPage() {
               className="group bg-slate-900 border border-slate-800 hover:border-yellow-400/40 rounded-2xl p-5 space-y-4 shadow-lg flex flex-col justify-between transition"
             >
               <div className="space-y-3">
-                <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-slate-950 text-yellow-400 border border-slate-800 group-hover:border-yellow-400/40 shrink-0 transition">
                       <SectionIcon className="w-4 h-4" />
@@ -410,9 +410,11 @@ export default function BandSectionsDirectoryPage() {
                   </span>
                 </div>
 
-                <div className="portal-exempt w-full bg-yellow-400/10 group-hover:bg-yellow-400 border border-yellow-400/30 group-hover:border-yellow-400 text-yellow-400 group-hover:text-slate-950 rounded-xl py-2 px-3 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors">
-                  <span>{canManage ? "Open & Manage Section" : "Open Section Homepage"}</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
+                <div className="w-full bg-amber-400/10 group-hover:bg-amber-400 border border-amber-400/30 group-hover:border-amber-400 text-amber-300 group-hover:text-slate-950 rounded-xl py-2 px-3 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors">
+                  <span className="group-hover:text-slate-950">
+                    {canManage ? "Open & Manage Section" : "Open Section Homepage"}
+                  </span>
+                  <ChevronRight className="w-3.5 h-3.5 group-hover:text-slate-950" />
                 </div>
               </div>
             </Link>
