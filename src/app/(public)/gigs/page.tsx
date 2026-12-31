@@ -129,7 +129,7 @@ export default function PublicGigsPage() {
           <div className="text-center max-w-3xl mx-auto space-y-4 mb-8">
             <div className="inline-flex items-center gap-2 bg-yellow-400/10 border border-yellow-400/30 text-yellow-400 text-xs font-black uppercase tracking-widest px-4 py-1.5 rounded-full">
               <Calendar className="w-3.5 h-3.5" />
-              Live Performance Schedule
+              Live Gig Schedule
             </div>
             <h1 className="text-4xl sm:text-5xl font-black text-white uppercase tracking-tight font-arvo">
               {pageData?.title || "Where to Catch the Band"}
@@ -151,7 +151,7 @@ export default function PublicGigsPage() {
                 : "bg-slate-900 text-slate-400 hover:text-white border border-slate-800 hover:border-slate-700"
             }`}
           >
-            Upcoming Appearances ({upcomingGigs.length})
+            Upcoming Gigs ({upcomingGigs.length})
           </button>
           <button
             type="button"
@@ -181,7 +181,7 @@ export default function PublicGigsPage() {
           <div className="bg-slate-900/40 border border-slate-800 rounded-3xl p-12 text-center space-y-4">
             <Calendar className="w-12 h-12 text-slate-600 mx-auto" />
             <h3 className="text-lg font-black text-white uppercase tracking-wide">
-              {showPast ? "No Past Appearances Logged Yet" : "No Upcoming Public Shows Scheduled Right Now"}
+              {showPast ? "No Past Gigs Logged Yet" : "No upcoming gigs"}
             </h3>
             <p className="text-xs text-slate-400 max-w-md mx-auto leading-relaxed">
               {showPast

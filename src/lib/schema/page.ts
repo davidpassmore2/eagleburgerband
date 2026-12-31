@@ -63,12 +63,12 @@ export const FeaturesSectionSchema = z.object({
 });
 
 export const GigFeedPreviewSectionSchema = z.object({
-  title: z.string().default("Upcoming Performances"),
+  title: z.string().default("Upcoming Gigs"),
   subtitle: z.string().default("Catch the Eagleburger Band live on the streets and stages of Pittsburgh"),
   maxItems: z.number().default(3),
   showVenueAddress: z.boolean().default(true),
   showTicketLinks: z.boolean().default(true),
-  ctaText: z.string().default("View Full Performance Schedule"),
+  ctaText: z.string().default("View Full Gig Schedule"),
   ctaHref: z.string().default("/gigs"),
 });
 
@@ -397,12 +397,12 @@ export const DEFAULT_SYSTEM_PAGES: Record<SystemPageId, ContentPage> = {
         type: "gig_feed_preview",
         order: 4,
         gigFeedPreview: {
-          title: "Upcoming Performances",
+          title: "Upcoming Gigs",
           subtitle: "Catch the Eagleburger Band live on the streets and stages of Pittsburgh",
           maxItems: 3,
           showVenueAddress: true,
           showTicketLinks: true,
-          ctaText: "View Full Performance Schedule",
+          ctaText: "View Full Gig Schedule",
           ctaHref: "/gigs",
         },
       },
@@ -445,14 +445,14 @@ export const DEFAULT_SYSTEM_PAGES: Record<SystemPageId, ContentPage> = {
       overlayOpacity: 60,
       headlineAlignment: "center",
       heightPreset: "standard",
-      badgeText: "Live Performance Schedule",
+      badgeText: "Live Gig Schedule",
       customTitle: "Where to Catch the Band",
       customSubtitle: "Parades, street rallies, outdoor festivals, and community celebrations across Greater Pittsburgh.",
       verticalPosition: 50,
     },
     seo: {
       metaTitle: "Live Performances & Shows | Eagleburger Band Pittsburgh",
-      metaDescription: "Find upcoming parade appearances, street festivals, and civic performances with the Eagleburger Band across Western Pennsylvania.",
+      metaDescription: "Find upcoming parade gigs, street festivals, and community gigs with the Eagleburger Band across Western Pennsylvania.",
       keywords: "eagleburger shows, brass band schedule, pittsburgh parade band, live outdoor music",
       structuredDataType: "Event",
     },

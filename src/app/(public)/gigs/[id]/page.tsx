@@ -198,7 +198,7 @@ export default function PublicGigDetailPage({
           className="inline-flex items-center gap-2 bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-black px-6 py-3 rounded-xl text-xs uppercase tracking-wider transition shadow-lg font-arvo btn-cta"
         >
           <ArrowLeft className="w-4 h-4" />
-          Back to Live Performance Schedule
+          Back to Gig Schedule
         </Link>
       </div>
     );
@@ -229,7 +229,7 @@ export default function PublicGigDetailPage({
           className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-400 hover:text-yellow-400 transition"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Back to Performance Schedule</span>
+          <span>Back to Gig Schedule</span>
         </Link>
       </div>
 
@@ -403,7 +403,7 @@ export default function PublicGigDetailPage({
             <div className="space-y-3">
               <h2 className="text-sm font-mono font-bold uppercase tracking-wider text-yellow-400 flex items-center gap-2">
                 <Sparkles className="w-4 h-4" />
-                <span>About this Appearance</span>
+                <span>About this Gig</span>
               </h2>
               {publicDetails.description ? (
                 <p className="text-sm sm:text-base text-slate-300 leading-relaxed whitespace-pre-line font-normal">

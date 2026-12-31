@@ -634,13 +634,20 @@ function GigFeedSectionComponent({
         const res = await fetch("/api/public/gigs");
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const { gigs } = (await res.json()) as { gigs: DocumentData[] };
+        const todayStr = new Date().toISOString().split("T")[0];
         const list: PublicGigSummary[] = gigs
-          .filter((data) => data.status === "confirmed" && data.publicDetails)
+          .filter(
+            (data) =>
+              data.status === "confirmed" &&
+              data.publicDetails &&
+              (!data.date || data.date >= todayStr)
+          )
+          .sort((a, b) => (a.date > b.date ? 1 : -1))
           .slice(0, config.maxItems || 3)
           .map((data) => ({
             id: data.id,
             date: data.date || "TBA",
-            title: data.publicDetails.title || "Eagleburger Performance",
+            title: data.publicDetails.title || "Eagleburger Gig",
             venue: data.publicDetails.venue || "TBA",
             city: data.publicDetails.city || "Pittsburgh, PA",
             admission: data.publicDetails.admission || "Free",
@@ -655,15 +662,26 @@ function GigFeedSectionComponent({
     loadGigs();
   }, [config.maxItems]);
 
+  const rawTitle = (config.title || "").trim();
+  const displayTitle =
+    !rawTitle || /\b(performances?|shows?|appearances?)\b/i.test(rawTitle)
+      ? "Upcoming Gigs"
+      : rawTitle;
+  const rawCta = (config.ctaText || "").trim();
+  const displayCta =
+    !rawCta || /\b(performances?|shows?|appearances?)\b/i.test(rawCta)
+      ? "View Full Gig Schedule"
+      : rawCta;
+
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-800 pb-4">
         <div>
           <span className="text-xs font-mono font-bold uppercase text-yellow-400 tracking-wider">
-            Public Shows & Appearances
+            Public Gigs
           </span>
           <h2 className="text-2xl sm:text-3xl font-arvo font-bold text-white uppercase tracking-tight">
-            {config.title || "Upcoming Performances"}
+            {displayTitle}
           </h2>
           {config.subtitle && (
             <p className="text-xs sm:text-sm text-slate-400 mt-1">
@@ -677,7 +695,7 @@ function GigFeedSectionComponent({
           suppressHydrationWarning
           className="text-xs font-arvo font-bold text-yellow-400 hover:text-yellow-300 flex items-center gap-1.5 transition self-start sm:self-end"
         >
-          <span>{config.ctaText || "View Full Performance Schedule"}</span>
+          <span>{displayCta}</span>
           <ArrowRight className="w-4 h-4" />
         </Link>
       </div>
@@ -688,8 +706,8 @@ function GigFeedSectionComponent({
             <div key={i} className="bg-slate-900 border border-slate-800 rounded-3xl p-6 h-40 animate-pulse" />
           ))
         ) : upcomingGigs.length === 0 ? (
-          <div className="col-span-full bg-slate-900/60 border border-slate-800 rounded-3xl p-8 text-center text-slate-500 text-xs">
-            No public performances currently scheduled. Check back soon or request a booking!
+          <div className="col-span-full bg-slate-900/60 border border-slate-800 rounded-3xl p-8 text-center text-slate-400 text-sm">
+            No upcoming gigs
           </div>
         ) : (
           upcomingGigs.map((gig) => (
