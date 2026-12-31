@@ -284,17 +284,19 @@ export default function PublicGigsPage() {
                       </a>
                     )}
 
-                    <AddToCalendarButton
-                      event={{
-                        id: gig.id,
-                        title: gig.title,
-                        date: gig.date,
-                        venue: gig.venue,
-                        city: gig.city,
-                        description: gig.description,
-                      }}
-                      buttonVariant="subtle"
-                    />
+                    {!showPast && (
+                      <AddToCalendarButton
+                        event={{
+                          id: gig.id,
+                          title: gig.title,
+                          date: gig.date,
+                          venue: gig.venue,
+                          city: gig.city,
+                          description: gig.description,
+                        }}
+                        buttonVariant="subtle"
+                      />
+                    )}
 
                     <Link
                       href={`/gigs/${gig.id}`}

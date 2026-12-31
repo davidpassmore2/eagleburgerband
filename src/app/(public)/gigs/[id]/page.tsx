@@ -205,6 +205,8 @@ export default function PublicGigDetailPage({
   }
 
   const { publicDetails, date } = gig;
+  const todayStr = new Date().toISOString().split("T")[0];
+  const isPastGig = gig.status === "completed" || Boolean(date && date < todayStr);
   const dateObj = date ? new Date(`${date}T00:00:00`) : null;
   const monthStr = dateObj ? dateObj.toLocaleDateString("en-US", { month: "short" }) : "TBA";
   const dayStr = dateObj ? dateObj.toLocaleDateString("en-US", { day: "2-digit" }) : "";
@@ -354,18 +356,20 @@ export default function PublicGigDetailPage({
 
           {/* Top Quick Actions */}
           <div className="flex flex-wrap items-center gap-3">
-            <AddToCalendarButton
-              event={{
-                id: gig.id,
-                title: publicDetails.title,
-                date: gig.date,
-                venue: publicDetails.venue,
-                city: publicDetails.city,
-                description: publicDetails.description,
-                eventUrl: pageUrl,
-              }}
-              buttonVariant="primary"
-            />
+            {!isPastGig && (
+              <AddToCalendarButton
+                event={{
+                  id: gig.id,
+                  title: publicDetails.title,
+                  date: gig.date,
+                  venue: publicDetails.venue,
+                  city: publicDetails.city,
+                  description: publicDetails.description,
+                  eventUrl: pageUrl,
+                }}
+                buttonVariant="primary"
+              />
+            )}
 
             {publicDetails.ticketUrl && (
               <a
