@@ -336,7 +336,7 @@ export default function GettingStartedGuide() {
               Need section guidance or instrument assistance? Reach out to your section leader in the roster.
             </span>
             <Link
-              href="/portal/sections"
+              href="/admin/sections"
               className="text-xs font-bold text-yellow-400 hover:text-yellow-300 flex items-center gap-1 hover:underline shrink-0"
             >
               <span>View Section Contacts</span>
