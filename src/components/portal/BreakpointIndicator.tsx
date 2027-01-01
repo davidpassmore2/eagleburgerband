@@ -52,26 +52,78 @@ function getBreakpoint(width: number): BreakpointKey {
   return "xs";
 }
 
+interface ViewportMetrics {
+  viewportWidth: number;
+  viewportHeight: number;
+  availableWidth: number;
+  sidebarWidth: number;
+}
+
+function measureMetrics(): ViewportMetrics {
+  const viewportWidth = window.innerWidth;
+  const viewportHeight = window.innerHeight;
+  const mainEl = document.querySelector("main");
+  const sidebarEl = document.querySelector("aside.portal-sidebar") as HTMLElement | null;
+
+  // Sidebar only reduces available width when pinned and participating in flex layout (not fixed overlay)
+  let sidebarWidth = 0;
+  if (sidebarEl) {
+    const style = window.getComputedStyle(sidebarEl);
+    if (style.display !== "none" && style.position !== "fixed") {
+      sidebarWidth = Math.round(sidebarEl.getBoundingClientRect().width);
+    }
+  }
+
+  const availableWidth =
+    mainEl && sidebarWidth > 0
+      ? Math.round(mainEl.getBoundingClientRect().width)
+      : Math.max(0, viewportWidth - sidebarWidth);
+
+  return { viewportWidth, viewportHeight, availableWidth, sidebarWidth };
+}
+
 export default function BreakpointIndicator() {
   const { profile, isRealAdmin } = useAuth();
   const allowed = Boolean(isRealAdmin || (profile && isAdmin(profile)));
 
-  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  const [metrics, setMetrics] = useState<ViewportMetrics | null>(null);
   const [minimized, setMinimized] = useState(false);
 
   useEffect(() => {
     if (!allowed) return;
     const update = () => {
-      setSize({ width: window.innerWidth, height: window.innerHeight });
+      setMetrics(measureMetrics());
     };
     update();
+
     window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
+
+    const observers: ResizeObserver[] = [];
+    if (typeof ResizeObserver !== "undefined") {
+      const mainEl = document.querySelector("main");
+      const sidebarEl = document.querySelector("aside.portal-sidebar");
+      const ro = new ResizeObserver(update);
+      if (mainEl) ro.observe(mainEl);
+      if (sidebarEl) ro.observe(sidebarEl);
+      observers.push(ro);
+    }
+
+    // Also re-measure when sidebar pin preference changes in localStorage
+    const onStorage = () => setTimeout(update, 50);
+    window.addEventListener("storage", onStorage);
+
+    return () => {
+      window.removeEventListener("resize", update);
+      window.removeEventListener("storage", onStorage);
+      observers.forEach((ro) => ro.disconnect());
+    };
   }, [allowed]);
 
-  if (!allowed || !size) return null;
+  if (!allowed || !metrics) return null;
 
-  const bp = getBreakpoint(size.width);
+  const { viewportWidth, viewportHeight, availableWidth, sidebarWidth } = metrics;
+  const bp = getBreakpoint(availableWidth);
+  const vpBp = getBreakpoint(viewportWidth);
   const meta = BREAKPOINT_META[bp];
 
   if (minimized) {
@@ -79,7 +131,7 @@ export default function BreakpointIndicator() {
       <button
         type="button"
         onClick={() => setMinimized(false)}
-        title={`Breakpoint: ${meta.label} (${size.width}×${size.height}px) — click to expand`}
+        title={`Available: ${meta.label} (${availableWidth}×${viewportHeight}px)${sidebarWidth > 0 ? ` · Viewport: ${vpBp} (${viewportWidth}px − ${sidebarWidth}px sidebar)` : ""} — click to expand`}
         className="fixed bottom-3 right-3 z-[90] inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-slate-950/90 border border-slate-700/80 shadow-xl backdrop-blur-md text-[10px] font-mono font-bold text-slate-200 hover:border-yellow-400/50 transition cursor-pointer"
       >
         <span className={`px-1.5 py-0.5 rounded border ${meta.badgeClass}`}>
@@ -93,6 +145,11 @@ export default function BreakpointIndicator() {
     <div
       role="status"
       aria-live="polite"
+      title={
+        sidebarWidth > 0
+          ? `Available workspace width: ${availableWidth}px (Viewport ${viewportWidth}px − Pinned sidebar ${sidebarWidth}px)`
+          : `Viewport width: ${viewportWidth}px`
+      }
       className="fixed bottom-3 right-3 z-[90] flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-950/92 border border-slate-700/80 shadow-2xl backdrop-blur-md text-[11px] font-mono text-slate-200 select-none"
     >
       <MonitorSmartphone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
@@ -100,11 +157,17 @@ export default function BreakpointIndicator() {
         {meta.label}
       </span>
       <span className="text-slate-100 font-semibold">
-        {size.width}&times;{size.height}
+        {availableWidth}&times;{viewportHeight}
       </span>
-      <span className="hidden sm:inline text-[10px] text-slate-500">
-        {meta.range}
-      </span>
+      {sidebarWidth > 0 ? (
+        <span className="hidden md:inline text-[10px] text-slate-500">
+          vw {vpBp} {viewportWidth} &minus; {sidebarWidth}
+        </span>
+      ) : (
+        <span className="hidden sm:inline text-[10px] text-slate-500">
+          {meta.range}
+        </span>
+      )}
       <button
         type="button"
         onClick={() => setMinimized(true)}
