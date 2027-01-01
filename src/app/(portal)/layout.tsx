@@ -32,6 +32,7 @@ import { PortalLoadingProvider } from "@/lib/context/PortalLoadingContext";
 import PwaInstallBanner from "@/components/common/PwaInstallBanner";
 import { PortalUsageTracker } from "@/components/portal/PortalUsageTracker";
 import ManagerNotificationBell from "@/components/portal/ManagerNotificationBell";
+import BreakpointIndicator from "@/components/portal/BreakpointIndicator";
 import EbbLogo from "@/components/common/EbbLogo";
 
 const emptySubscribe = () => () => {};
@@ -647,6 +648,9 @@ function PortalNavigationShell({ children }: { children: React.ReactNode }) {
         isOpen={isEmulationModalOpen} 
         onClose={() => setIsEmulationModalOpen(false)} 
       />
+
+      {/* Admin-Only Floating Breakpoint Indicator */}
+      <BreakpointIndicator />
     </div>
   );
 }
@@ -667,4 +671,4 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
       </ThemeProvider>
     </AuthProvider>
   );
-}
+}
