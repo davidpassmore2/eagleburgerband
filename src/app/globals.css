@@ -222,13 +222,13 @@ textarea:disabled,
   background-color: var(--ebb-background) !important;
 }
 
-:is([data-ebb-mode], [data-ebb-public], .public-site) .bg-slate-950\/30,
-:is([data-ebb-mode], [data-ebb-public], .public-site) .bg-slate-950\/40,
-:is([data-ebb-mode], [data-ebb-public], .public-site) .bg-slate-950\/50,
-:is([data-ebb-mode], [data-ebb-public], .public-site) .bg-slate-950\/60,
-:is([data-ebb-mode], [data-ebb-public], .public-site) .bg-slate-950\/70,
-:is([data-ebb-mode], [data-ebb-public], .public-site) .bg-slate-950\/80,
-:is([data-ebb-mode], [data-ebb-public], .public-site) .bg-slate-950\/90 {
+:is([data-ebb-mode], [data-ebb-public], .public-site) .bg-slate-950\/30:not([role="dialog"]):not([class*="fixed inset-0"]):not(.portal-exempt),
+:is([data-ebb-mode], [data-ebb-public], .public-site) .bg-slate-950\/40:not([role="dialog"]):not([class*="fixed inset-0"]):not(.portal-exempt),
+:is([data-ebb-mode], [data-ebb-public], .public-site) .bg-slate-950\/50:not([role="dialog"]):not([class*="fixed inset-0"]):not(.portal-exempt),
+:is([data-ebb-mode], [data-ebb-public], .public-site) .bg-slate-950\/60:not([role="dialog"]):not([class*="fixed inset-0"]):not(.portal-exempt),
+:is([data-ebb-mode], [data-ebb-public], .public-site) .bg-slate-950\/70:not([role="dialog"]):not([class*="fixed inset-0"]):not(.portal-exempt),
+:is([data-ebb-mode], [data-ebb-public], .public-site) .bg-slate-950\/80:not([role="dialog"]):not([class*="fixed inset-0"]):not(.portal-exempt),
+:is([data-ebb-mode], [data-ebb-public], .public-site) .bg-slate-950\/90:not([role="dialog"]):not([class*="fixed inset-0"]):not(.portal-exempt) {
   background-color: var(--ebb-background) !important;
 }
 

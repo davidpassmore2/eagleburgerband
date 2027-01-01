@@ -286,7 +286,7 @@ function PortalNavigationShell({ children }: { children: React.ReactNode }) {
       {isOpen && (
         <div
           onClick={() => setIsOpen(false)}
-          className={`fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-40 transition-opacity ${
+          className={`fixed inset-0 bg-black/60 backdrop-blur-xs z-40 transition-opacity ${
             isPinned ? "md:hidden" : "block"
           }`}
           aria-hidden="true"
