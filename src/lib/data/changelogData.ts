@@ -7,6 +7,25 @@ export interface StageChangelogItem {
 
 export const STAGE_CHANGELOG: StageChangelogItem[] = [
   {
+    stage: 69,
+    title: "Security Hardening, Map Tile Engine, Consolidated Song & Section Pages & Terminology Cleanup",
+    category: "Security, Mapping, Portal UX, Song Catalog & Band Sections",
+    accomplishments: [
+      "Completed architectural integrity and security audits across both public and portal surfaces, adding CatalogSettingsSchema/SetlistSettingsSchema/TaxonomySettingsSchema to SystemConfigDocumentSchema, fixing stale redirects and links, and hardening API routes, email HTML escaping, WYSIWYG sanitization, JSON-LD escaping, and HTTP security headers in next.config.ts.",
+      "Hardened and deployed Cloud Firestore Security Rules (firestore.rules) to beta (eagleburger-band-beta) blocking invite/role escalation, scoping sensitive reads by role, and validating public form submissions.",
+      "Removed dress code, attire, and uniform mentions across portal copy, dispatch views, calendar feeds, and email templates.",
+      "Standardized public home page intake cards (removed 'Most Popular' and description highlight chips, unified borders, and added light drop shadows) and removed leading 'the' before 'Eagleburger Band' on the home page.",
+      "Fixed public venue mapping and geocoding accuracy in EventVenueMap by prioritizing live Nominatim geocoding, removing broad fallback keys, and preventing duplicate city/state appending.",
+      "Added a Map Themes tab to the Brand & Palette Customizer (/admin/theme) with 6 tile themes (OSM Standard, CartoDB Dark Matter/Voyager/Positron, OpenTopoMap, Humanitarian HOT), CARTO API key and custom Raster/Vector URL inputs, a Raster (PNG) vs Vector (GL) toggle powered by MapLibre GL (with self-contained worker served from /public/maplibre/maplibre-gl-worker.js), and an editable global default zoom level for public maps.",
+      "Hidden the Add to Calendar button for past and completed gigs on /gigs and /gigs/[id], filtered the homepage gigs widget to upcoming gigs only ('No upcoming gigs' empty state), and standardized public terminology to 'gigs'.",
+      "Renamed 'Booking Leads' terminology to 'Gig Offers' across active portal UI, navigation, process flow documentation, help docs, and email templates.",
+      "Opened Band Sections (/admin/sections) in read-only view mode for all members, created dedicated Band Section homepages (/portal/section/[sectionId]) with consolidated editing/leader/instrument/roster management, replaced #order chips with instrument icon chips, and fixed button hover contrast and caret alignment.",
+      "Streamlined the Song Catalog (/portal/library) by consolidating the parent Drive folder bar and category tabs card, indenting song cards under category folders, scoping tag/sort filters per folder, and consolidating all song metadata editing, parent folder URLs, and section chart management onto dedicated song pages (/portal/library/[tuneId]).",
+      "Added active-member Chart Lead dropdowns, removed duplicate discussion/category/folder headers from song pages, added slugified song title URLs (backward-compatible with legacy document IDs) and song-title breadcrumbs.",
+      "Added an admin-only floating Tailwind Breakpoint Indicator in the portal layout and fixed the opaque unpinned sidebar backdrop scrim caused by global theme CSS overrides.",
+    ],
+  },
+  {
     stage: 68,
     title: "Song Catalog Overhaul, Dedicated Song Pages, Setlist Taxonomy & Notification Bell Fixes",
     category: "Music Catalog, Setlists, Taxonomy, Notifications & Public Intake",
