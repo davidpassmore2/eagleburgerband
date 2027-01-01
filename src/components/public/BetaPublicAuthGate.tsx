@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/context/AuthContext";
 import PublicAnnouncementBanner from "@/components/public/PublicAnnouncementBanner";
 import PublicHeaderNav from "@/components/public/PublicHeaderNav";
 import PublicFooter from "@/components/public/PublicFooter";
+import BreakpointIndicator from "@/components/portal/BreakpointIndicator";
 
 const EXEMPT_PUBLIC_PATHS = ["/login", "/claim"];
 
@@ -111,6 +112,7 @@ export default function BetaPublicAuthGate({
         {children}
       </main>
       <PublicFooter />
+      {gateActive && <BreakpointIndicator scope="beta-public" />}
     </>
   );
 }
